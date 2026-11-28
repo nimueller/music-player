@@ -27,7 +27,12 @@ Needs Rust, Quickshell and Pear Desktop from Nix.
 
     ./run.sh
 
-This restarts Pear if it runs without the script or with an older one. The music goes on when the
+To start it from the app launcher instead, add its entry once, and again
+after moving the project:
+
+    ./install-desktop-entry.sh
+
+Starting the player restarts Pear if it runs without the script or with an older one. The music goes on when the
 window is closed. To stop the daemon:
 
     systemctl --user stop music-player

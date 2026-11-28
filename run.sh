@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the player, starts Pear with the script and the daemon, and opens the
-# window. If Pear runs without the script or with an older one, it is
+# window. If it is open already, it only gets the focus (on Hyprland). If Pear runs without the script or with an older one, it is
 # restarted, which interrupts the music. The music goes on when the window is
 # closed:
 #   systemctl --user stop music-player      stops the daemon
@@ -11,10 +11,20 @@ set -euo pipefail
 project="$(dirname "$(realpath "$0")")"
 pear_socket="${XDG_RUNTIME_DIR:?}/music-player/pear.sock"
 quit_attempts=60
+app_id=music-player # also in ui/shell.qml
 
+# Started from the launcher, nobody would see the message
 fail() {
     echo "$1" >&2
+    if [[ ! -t 2 ]] && command -v notify-send >/dev/null; then
+        notify-send --app-name="Music Player" "Music Player can't start" "$1"
+    fi
     exit 1
+}
+
+window_is_open() {
+    command -v hyprctl >/dev/null || return 1
+    hyprctl clients -j | grep --quiet "\"class\": \"$app_id\""
 }
 
 # Pear's main process: the others have a --type
@@ -71,13 +81,19 @@ start_pear() {
         >/dev/null 2>&1 </dev/null
 }
 
+if window_is_open; then
+    hyprctl dispatch "hl.dsp.focus({ window = \"class:^$app_id\$\" })"
+    exit
+fi
+
 for program in cargo pear-desktop qs; do
     if ! command -v "$program" >/dev/null; then
         fail "$program isn't installed"
     fi
 done
 
-cargo build --release --manifest-path "$project/Cargo.toml"
+cargo build --release --manifest-path "$project/Cargo.toml" ||
+    fail "The build failed. Run $project/run.sh in a terminal to see why."
 
 pear="$(find_pear)"
 if [[ -z $pear ]]; then
@@ -95,4 +111,5 @@ fi
 systemd-run --user --collect --unit=music-player \
     --property=Restart=on-failure --property=RestartSec=1 \
     "$project/target/release/music-player"
-exec qs -p "$project/ui"
+# Without Hyprland, at least no second window
+exec qs --no-duplicate -p "$project/ui"

@@ -1,3 +1,4 @@
+//@ pragma AppId music-player
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
