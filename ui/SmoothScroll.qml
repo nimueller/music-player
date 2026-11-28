@@ -14,7 +14,7 @@ MouseArea {
     readonly property real wheelStiffness: 22
     // A touchpad has to follow the fingers closely
     readonly property real touchpadStiffness: 45
-    readonly property real touchpadFactor: 2.2
+    readonly property real touchpadFactor: 1.6
 
     readonly property real minimumY: target.originY
     readonly property real maximumY: minimumY + Math.max(0, target.contentHeight - target.height)
@@ -62,15 +62,14 @@ MouseArea {
         target.contentY = limit(next.position);
     }
 
-    // Not by whether there are pixels: some mice report them, too, and would
-    // scroll as little as they say.
-    function isTouchpad(event: var): bool {
-        return event.device?.type === PointerDevice.TouchPad && event.pixelDelta.y !== 0;
+    function isWheel(event: var): bool {
+        const hasPhase = event.phase !== Qt.NoScrollPhase;
+        return Motion.isWheel(event.pixelDelta.y, event.angleDelta.y, hasPhase);
     }
 
     onWheel: event => {
         const currentTarget = motion.running ? targetY : target.contentY;
-        if (isTouchpad(event)) {
+        if (!isWheel(event)) {
             scrollTo(currentTarget - event.pixelDelta.y * touchpadFactor, touchpadStiffness);
         } else if (event.angleDelta.y !== 0) {
             scrollTo(Motion.wheelTarget(target.contentY, currentTarget, event.angleDelta.y), wheelStiffness);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { advance, hasArrived, wheelTarget } from "../ui/scroll-motion.mjs";
+import { advance, hasArrived, isWheel, wheelTarget } from "../ui/scroll-motion.mjs";
 
 const STIFFNESS = 20;
 
@@ -44,13 +44,13 @@ test("doesn't jump after a stutter", () => {
 test("goes further when the wheel turns fast", () => {
     const first = wheelTarget(0, 0, -120);
     const second = wheelTarget(0, first, -120);
-    assert.equal(first, 500);
-    assert.ok(second - first > 500);
-    assert.ok(wheelTarget(0, 100000, -120) - 100000 <= 1250);
+    assert.equal(first, 240);
+    assert.ok(second - first > 240);
+    assert.ok(wheelTarget(0, 100000, -120) - 100000 <= 480);
 });
 
 test("turns around at once", () => {
-    assert.equal(wheelTarget(1000, 2000, 120), 500);
+    assert.equal(wheelTarget(1000, 2000, 120), 760);
 });
 
 test("adds up the small steps of a fine wheel", () => {
@@ -58,5 +58,20 @@ test("adds up the small steps of a fine wheel", () => {
     for (let step = 0; step < 8; step++) {
         target = wheelTarget(0, target, -15);
     }
-    assert.ok(target >= 500 && target < 650);
+    assert.ok(target >= 240 && target < 320);
+});
+
+test("recognises a wheel that Qt reports as a touchpad", () => {
+    assert.ok(isWheel(-15, -120, false));
+    assert.ok(isWheel(30, 240, false));
+});
+
+test("recognises a wheel without pixels, also a fine one", () => {
+    assert.ok(isWheel(0, -120, false));
+    assert.ok(isWheel(0, -15, false));
+});
+
+test("recognises a touchpad, with and without phases", () => {
+    assert.ok(!isWheel(-15, -120, true));
+    assert.ok(!isWheel(-3, -24, false));
 });

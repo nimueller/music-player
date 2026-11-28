@@ -3,15 +3,26 @@
 
 const NOTCH_ANGLE = 120;
 // Pixels per notch of a mouse wheel
-const NOTCH_DISTANCE = 500;
+const NOTCH_DISTANCE = 240;
 // Turning the wheel fast goes further: at this remaining distance, a notch
 // counts twice, up to the maximum.
-const DOUBLING_DISTANCE = 1500;
-const MAXIMUM_FACTOR = 2.5;
+const DOUBLING_DISTANCE = 1000;
+const MAXIMUM_FACTOR = 2;
 // After a stutter, the motion goes on from where it was instead of jumping.
 const LONGEST_FRAME = 0.05;
 const ARRIVED_DISTANCE = 0.5;
 const ARRIVED_VELOCITY = 10;
+
+// Whether an event comes from a mouse wheel, not from a touchpad. Qt can't be
+// asked: on Wayland it has reported a mouse as a touchpad, with 15 pixels and
+// an angle of 120 per notch. But a wheel turns by whole notches and, unlike
+// fingers, doesn't begin or end a gesture.
+export function isWheel(pixels, angle, hasPhase) {
+    if (pixels === 0) {
+        return true;
+    }
+    return !hasPhase && angle !== 0 && angle % NOTCH_ANGLE === 0;
+}
 
 // Where a turn of the wheel leads. In the other direction, what is left of the
 // earlier turns doesn't count.
