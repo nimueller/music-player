@@ -11,6 +11,7 @@ Rectangle {
     implicitWidth: label.implicitWidth + 28
     implicitHeight: 36
     radius: height / 2
+    opacity: enabled ? 1 : 0.4
     color: {
         if (isActive) {
             return Theme.accent;

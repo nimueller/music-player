@@ -146,6 +146,13 @@ Rectangle {
                 }
             }
         }
+
+        TabButton {
+            Layout.fillWidth: true
+            text: Theme.iconWindow + "  Open Pear"
+            enabled: Player.isPearConnected
+            onClicked: Player.showPear()
+        }
     }
 
     SortMenu {

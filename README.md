@@ -24,7 +24,8 @@ were added to the library.
 Pear is only the backend. Its window has to stay open, as YouTube Music
 sometimes stopped playing in a hidden one; closing it opens it again without
 the focus. A window rule can keep it out of sight, e.g. on a special workspace
-of Hyprland. The button at the top right brings it up, e.g. to sign in.
+of Hyprland. "Open Pear" below the
+playlists brings it up, e.g. to sign in.
 
 ## Running it
 
