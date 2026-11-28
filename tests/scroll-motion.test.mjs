@@ -44,13 +44,13 @@ test("doesn't jump after a stutter", () => {
 test("goes further when the wheel turns fast", () => {
     const first = wheelTarget(0, 0, -120);
     const second = wheelTarget(0, first, -120);
-    assert.equal(first, 240);
-    assert.ok(second - first > 240);
-    assert.ok(wheelTarget(0, 100000, -120) - 100000 <= 480);
+    assert.equal(first, 120);
+    assert.ok(second - first > 120);
+    assert.ok(wheelTarget(0, 100000, -120) - 100000 <= 180);
 });
 
 test("turns around at once", () => {
-    assert.equal(wheelTarget(1000, 2000, 120), 760);
+    assert.equal(wheelTarget(1000, 2000, 120), 880);
 });
 
 test("adds up the small steps of a fine wheel", () => {
@@ -58,7 +58,7 @@ test("adds up the small steps of a fine wheel", () => {
     for (let step = 0; step < 8; step++) {
         target = wheelTarget(0, target, -15);
     }
-    assert.ok(target >= 240 && target < 320);
+    assert.ok(target >= 120 && target < 160);
 });
 
 test("recognises a wheel that Qt reports as a touchpad", () => {

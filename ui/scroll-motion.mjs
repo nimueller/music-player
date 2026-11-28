@@ -3,11 +3,11 @@
 
 const NOTCH_ANGLE = 120;
 // Pixels per notch of a mouse wheel
-const NOTCH_DISTANCE = 240;
+const NOTCH_DISTANCE = 120;
 // Turning the wheel fast goes further: at this remaining distance, a notch
 // counts twice, up to the maximum.
 const DOUBLING_DISTANCE = 1000;
-const MAXIMUM_FACTOR = 2;
+const MAXIMUM_FACTOR = 1.5;
 // After a stutter, the motion goes on from where it was instead of jumping.
 const LONGEST_FRAME = 0.05;
 const ARRIVED_DISTANCE = 0.5;
