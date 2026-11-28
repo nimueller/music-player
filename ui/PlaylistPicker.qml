@@ -73,14 +73,20 @@ Rectangle {
             }
 
             ListView {
+                id: list
+
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
                 spacing: 4
                 model: Player.playlistChoices
 
+                SmoothScroll {
+                    target: list
+                }
+
                 delegate: PlaylistChoiceRow {
-                    width: ListView.view.width
+                    width: ListView.view.width - Theme.scrollBarWidth
                 }
             }
         }

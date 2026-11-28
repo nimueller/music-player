@@ -20,7 +20,7 @@ Flickable {
     Column {
         id: column
 
-        width: root.width
+        width: root.width - Theme.scrollBarWidth
         spacing: Theme.spacing * 2
 
         Repeater {

@@ -25,7 +25,7 @@ ListView {
 
         required property var modelData
 
-        width: ListView.view.width
+        width: ListView.view.width - Theme.scrollBarWidth
         track: modelData
         isCurrent: modelData.id === Player.currentTrack?.id
         isSelected: ListView.isCurrentItem

@@ -18,6 +18,7 @@ Singleton {
     readonly property string font: "NotoSans Nerd Font"
     readonly property int spacing: 12
     readonly property int radius: 12
+    readonly property int scrollBarWidth: 12 // the content leaves it free
     readonly property int animation: 120
 
     // Nerd Font glyphs (Material Design Icons)

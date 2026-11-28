@@ -29,7 +29,7 @@ ListView {
         required property var modelData
         required property int index
 
-        width: ListView.view.width
+        width: ListView.view.width - Theme.scrollBarWidth
         track: modelData
         isCurrent: index === Player.currentIndex
         onActivated: Player.send("jump", {

@@ -26,7 +26,7 @@ Flickable {
     Label {
         id: label
 
-        width: root.width
+        width: root.width - Theme.scrollBarWidth
         wrapMode: Text.Wrap
         elide: Text.ElideNone
         lineHeight: 1.4

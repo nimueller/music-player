@@ -127,7 +127,7 @@ Rectangle {
             Column {
                 id: rows
 
-                width: list.width
+                width: list.width - Theme.scrollBarWidth
 
                 Repeater {
                     model: PlaylistSettings.arranged
