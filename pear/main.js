@@ -7,6 +7,7 @@
 // their arguments only as data.
 
 const { app, BrowserWindow } = require("electron");
+const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const net = require("node:net");
 const path = require("node:path");
@@ -23,6 +24,9 @@ const RETRY_DELAY = 1000;
 const WATCH_TIMEOUT = 15000;
 // Until the desktop has noticed that a closed window is gone
 const REOPEN_DELAY = 200;
+// Closes all windows at the end of a Hyprland session and waits for their
+// programs
+const SHUTDOWN_PROGRAM = "hyprshutdown";
 // A long playlist takes several requests.
 const COMMAND_TIMEOUT = 30000;
 const MAX_LINE_LENGTH = 10000;
@@ -149,12 +153,17 @@ function showWindow() {
     mainWindow.focus();
 }
 
+function isSessionEnding() {
+    const user = String(process.getuid());
+    return spawnSync("pgrep", ["-x", "-u", user, SHUTDOWN_PROGRAM]).status === 0;
+}
+
 // Pear would quit with its window, and the music would stop. The window isn't
 // kept hidden: YouTube Music sometimes stopped playing in a hidden one. Opening
 // it again without the focus lets the desktop's rules put it out of sight.
 function keepOpen(window) {
     window.on("close", (event) => {
-        if (isQuitting) {
+        if (isQuitting || isSessionEnding()) {
             return;
         }
         event.preventDefault();
