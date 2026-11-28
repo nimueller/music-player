@@ -11,10 +11,10 @@ MouseArea {
     required property Flickable target
 
     // The higher, the faster the content follows
-    readonly property real wheelStiffness: 16
+    readonly property real wheelStiffness: 22
     // A touchpad has to follow the fingers closely
     readonly property real touchpadStiffness: 45
-    readonly property real touchpadFactor: 1.6
+    readonly property real touchpadFactor: 2.2
 
     readonly property real minimumY: target.originY
     readonly property real maximumY: minimumY + Math.max(0, target.contentHeight - target.height)

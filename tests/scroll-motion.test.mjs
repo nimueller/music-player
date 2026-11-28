@@ -44,13 +44,13 @@ test("doesn't jump after a stutter", () => {
 test("goes further when the wheel turns fast", () => {
     const first = wheelTarget(0, 0, -120);
     const second = wheelTarget(0, first, -120);
-    assert.equal(first, 300);
-    assert.ok(second - first > 300);
-    assert.ok(wheelTarget(0, 100000, -120) - 100000 <= 480);
+    assert.equal(first, 500);
+    assert.ok(second - first > 500);
+    assert.ok(wheelTarget(0, 100000, -120) - 100000 <= 1250);
 });
 
 test("turns around at once", () => {
-    assert.equal(wheelTarget(1000, 2000, 120), 700);
+    assert.equal(wheelTarget(1000, 2000, 120), 500);
 });
 
 test("adds up the small steps of a fine wheel", () => {
@@ -58,5 +58,5 @@ test("adds up the small steps of a fine wheel", () => {
     for (let step = 0; step < 8; step++) {
         target = wheelTarget(0, target, -15);
     }
-    assert.ok(target >= 300 && target < 400);
+    assert.ok(target >= 500 && target < 650);
 });
