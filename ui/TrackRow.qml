@@ -2,7 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 
 // [cover]  title / artist                  buttons or 3:34
-// The buttons are the children, shown while the mouse is on the row.
+// The buttons are the children, shown while the mouse is on the row. The row
+// can be dragged to a playlist in the sidebar.
 Rectangle {
     id: root
 
@@ -26,10 +27,10 @@ Rectangle {
         id: hover
     }
 
-    MouseArea {
+    DragArea {
         anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
-        onClicked: root.activated()
+        track: root.track
+        onActivated: root.activated()
     }
 
     RowLayout {

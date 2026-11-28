@@ -1,13 +1,13 @@
 import QtQuick
 import QtQuick.Layouts
 
-// The search field, and below it the home page, the playlists or the search
+// The search field, and below it the home page, a playlist or the search
 // results. The keyboard stays in the search field: Enter searches, or plays
 // the result chosen with the arrow keys.
 ColumnLayout {
     id: root
 
-    property string view: "home" // or "playlists", "playlist", "search"
+    property string view: "home" // or "playlist", "search"
     property string previousView: "home" // where the opened playlist was
     property string kind: "songs"
 
@@ -15,8 +15,6 @@ ColumnLayout {
         switch (view) {
         case "home":
             return describe(Player.isLoadingHome, Player.shelves, "Nothing here yet");
-        case "playlists":
-            return describe(Player.isLoadingPlaylists, Player.playlists, "No playlists");
         case "search":
             return describe(Player.isSearching, Player.results, "Nothing found");
         default:
@@ -38,7 +36,9 @@ ColumnLayout {
     }
 
     function showPlaylist(card: var): void {
-        previousView = view;
+        if (view !== "playlist") {
+            previousView = view;
+        }
         view = "playlist";
         Player.loadPlaylist(card);
     }
@@ -66,14 +66,6 @@ ColumnLayout {
         Player.openTrack(track, null);
     }
 
-    function refresh(): void {
-        if (view === "home") {
-            Player.loadHome();
-        } else {
-            Player.loadPlaylists();
-        }
-    }
-
     SearchField {
         id: field
 
@@ -93,18 +85,13 @@ ColumnLayout {
             isActive: root.view === "home"
             onClicked: root.view = "home"
         }
-        TabButton {
-            text: "Playlists"
-            isActive: root.view === "playlists"
-            onClicked: root.view = "playlists"
-        }
         Item {
             Layout.fillWidth: true
         }
         IconButton {
-            visible: root.view === "home" || root.view === "playlists"
+            visible: root.view === "home"
             icon: Theme.iconRefresh
-            onClicked: root.refresh()
+            onClicked: Player.loadHome()
         }
         TabButton {
             visible: root.view === "search"
@@ -133,11 +120,6 @@ ColumnLayout {
         HomeView {
             anchors.fill: parent
             visible: root.view === "home"
-            onOpened: card => root.showPlaylist(card)
-        }
-        PlaylistsView {
-            anchors.fill: parent
-            visible: root.view === "playlists"
             onOpened: card => root.showPlaylist(card)
         }
         PlaylistView {

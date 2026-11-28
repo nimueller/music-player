@@ -4,7 +4,9 @@ Another interface for YouTube Music. Pear Desktop plays the music with its
 own sign-in; no cookies are exported.
 
 - **Interface** (`ui/`, Quickshell): the home page with its quick picks and
-  mixes, playlists, search, queue, lyrics, likes and the playback.
+  mixes, search, queue, lyrics, likes and the playback. The playlists stay
+  visible in a sidebar: tracks can be dragged to them, and they can be
+  sorted, pinned and dragged into an order of their own.
 - **Daemon** (`src/`, Rust): searches and fetches lyrics without an account,
   and connects interfaces with Pear. `src/protocol.rs` describes the messages.
 - **Script in Pear** (`pear/`): loaded with Electron's `-r`. It opens titles
@@ -13,6 +15,11 @@ own sign-in; no cookies are exported.
 
 The script uses internals of YouTube Music, so an update of it or of Pear can
 break it. The rest of the library and the video are only in Pear's window.
+
+The order of the playlists and the pinned ones are only known to this player:
+they are in `~/.local/state/music-player/playlists.json`. YouTube Music doesn't
+tell when a playlist was created, only (if at all) the order in which they
+were added to the library.
 
 ## Running it
 
@@ -43,3 +50,4 @@ To leave the script out again, quit Pear and start it as usual.
     cargo clippy --all-targets -- -D warnings
     cargo test
     for script in pear/*.js; do node --check "$script"; done
+    node --test tests/*.mjs

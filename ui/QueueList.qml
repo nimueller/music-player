@@ -9,11 +9,18 @@ ListView {
     currentIndex: Player.currentIndex
     highlightMoveDuration: 0
 
+    // The mouse drags the tracks, not the list
+    acceptedButtons: Qt.NoButton
+
     function moveTrack(from: int, to: int): void {
         Player.send("move", {
             from: from,
             to: to
         });
+    }
+
+    SmoothScroll {
+        target: root
     }
 
     delegate: TrackRow {

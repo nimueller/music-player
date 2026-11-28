@@ -19,6 +19,10 @@ Flickable {
         }
     }
 
+    SmoothScroll {
+        target: root
+    }
+
     Label {
         id: label
 

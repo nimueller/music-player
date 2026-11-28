@@ -1,69 +1,35 @@
 import QtQuick
 
 // YouTube Music's home page: the quick picks, then its mixes, radios and
-// other recommendations
-ListView {
+// other recommendations. Not a ListView: that creates and removes the shelves
+// while scrolling, which stutters with so many covers.
+Flickable {
     id: root
 
     signal opened(card: var)
 
     clip: true
-    spacing: Theme.spacing * 2
-    model: Player.shelves
-    // Shelves differ a lot in height: keeping them avoids jumps
-    cacheBuffer: 4000
+    contentHeight: column.implicitHeight
+    // The mouse drags the tracks, not the page
+    acceptedButtons: Qt.NoButton
 
-    delegate: Column {
-        id: shelf
+    SmoothScroll {
+        target: root
+    }
 
-        required property var modelData
+    Column {
+        id: column
 
-        width: ListView.view.width
-        spacing: Theme.spacing
+        width: root.width
+        spacing: Theme.spacing * 2
 
-        Label {
-            width: parent.width
-            text: shelf.modelData.title
-            font.pixelSize: 20
-            font.bold: true
-        }
+        Repeater {
+            model: Player.shelves
 
-        Grid {
-            id: songs
-
-            readonly property real songWidth: (width - columnSpacing) / columns
-
-            width: parent.width
-            visible: shelf.modelData.tracks.length > 0
-            columns: 2
-            columnSpacing: 8
-            rowSpacing: 2
-
-            Repeater {
-                model: shelf.modelData.tracks
-
-                delegate: TrackRow {
-                    id: row
-
-                    required property var modelData
-
-                    width: songs.songWidth
-                    track: modelData
-                    isCurrent: modelData.id === Player.currentTrack?.id
-                    onActivated: Player.openTrack(modelData, null)
-
-                    TrackActions {
-                        track: row.modelData
-                    }
-                }
+            delegate: HomeShelf {
+                width: column.width
+                onOpened: card => root.opened(card)
             }
-        }
-
-        CardGrid {
-            width: parent.width
-            visible: shelf.modelData.cards.length > 0
-            cards: shelf.modelData.cards
-            onOpened: card => root.opened(card)
         }
     }
 }

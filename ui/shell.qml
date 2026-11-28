@@ -7,9 +7,9 @@ ShellRoot {
         id: window
 
         title: "Music Player"
-        implicitWidth: 1200
-        implicitHeight: 780
-        minimumSize: Qt.size(900, 560)
+        implicitWidth: 1440
+        implicitHeight: 820
+        minimumSize: Qt.size(1100, 560)
         color: Theme.base
         // Closing the window only ends the interface, the music goes on
         onVisibleChanged: {
@@ -75,6 +75,11 @@ ShellRoot {
                 Layout.fillHeight: true
                 spacing: Theme.spacing
 
+                Sidebar {
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 260
+                    onOpened: card => browsePane.showPlaylist(card)
+                }
                 BrowsePane {
                     id: browsePane
 
@@ -98,6 +103,8 @@ ShellRoot {
             anchors.fill: parent
             visible: Player.trackToAdd !== null
         }
+
+        DragLabel {}
 
         Notice {
             anchors.horizontalCenter: parent.horizontalCenter

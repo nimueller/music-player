@@ -29,13 +29,16 @@ Singleton {
     property var shelves: []
     property bool isLoadingHome: false
     property var playlists: []
+    property var newestPlaylistIds: []
     property bool isLoadingPlaylists: false
     property var openedPlaylist: null // a card
     property var playlistTracks: []
     property bool isLoadingPlaylist: false
 
-    // Adding a track to a playlist (PlaylistPicker.qml)
+    // Adding a track to a playlist: with PlaylistPicker.qml, or by dragging it
+    // into the sidebar. The choices are those for the track with this id.
     property var trackToAdd: null
+    property string choicesTrackId: ""
     property var playlistChoices: []
     property bool isLoadingChoices: false
     property string noticeText: ""
@@ -118,6 +121,11 @@ Singleton {
 
     function choosePlaylistFor(track: var): void {
         trackToAdd = track;
+        loadChoices(track);
+    }
+
+    function loadChoices(track: var): void {
+        choicesTrackId = track.id;
         playlistChoices = [];
         isLoadingChoices = true;
         send("load_playlist_choices", {
@@ -125,9 +133,9 @@ Singleton {
         });
     }
 
-    function addToPlaylist(playlistId: string): void {
+    function addToPlaylist(track: var, playlistId: string): void {
         send("add_to_playlist", {
-            id: trackToAdd.id,
+            id: track.id,
             playlist_id: playlistId
         });
     }
@@ -166,6 +174,7 @@ Singleton {
             break;
         case "playlists":
             playlists = message.playlists;
+            newestPlaylistIds = message.newest ?? [];
             isLoadingPlaylists = false;
             break;
         case "playlist":
@@ -218,7 +227,7 @@ Singleton {
     }
 
     function applyChoices(message: var): void {
-        if (message.id !== trackToAdd?.id) {
+        if (message.id !== choicesTrackId) {
             return;
         }
         playlistChoices = message.choices;
@@ -226,8 +235,8 @@ Singleton {
     }
 
     function applyAdded(message: var): void {
-        const choice = playlistChoices.find(entry => entry.id === message.playlist_id);
-        noticeText = "Added to " + (choice?.title ?? "the playlist");
+        const playlist = playlists.find(entry => entry.id === message.playlist_id);
+        noticeText = "Added to " + (playlist?.title ?? "the playlist");
         if (message.id === trackToAdd?.id) {
             trackToAdd = null;
         }

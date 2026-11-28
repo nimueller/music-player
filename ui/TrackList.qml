@@ -11,7 +11,14 @@ ListView {
     spacing: 2
     currentIndex: -1
     highlightMoveDuration: 0
+
+    // The mouse drags the tracks, not the list
+    acceptedButtons: Qt.NoButton
     onModelChanged: currentIndex = -1
+
+    SmoothScroll {
+        target: root
+    }
 
     delegate: TrackRow {
         id: row

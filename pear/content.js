@@ -6,6 +6,8 @@
 window.musicPlayerContent ??= (() => {
     const HOME = "FEmusic_home";
     const LIBRARY_PLAYLISTS = "FEmusic_liked_playlists";
+    // The library sorted by when something was added, as ytmusicapi has it
+    const RECENTLY_ADDED = "ggMGKgQIABAB";
     const PLAYLIST_PREFIX = "VL";
     const SEPARATOR = " • ";
     const MAX_HOME_PAGES = 4;
@@ -128,9 +130,9 @@ window.musicPlayerContent ??= (() => {
         return { type: "home", shelves: [...withSongs, ...others] };
     }
 
-    async function loadPlaylists() {
+    async function loadLibrary(order) {
         const playlists = [];
-        let body = { browseId: LIBRARY_PLAYLISTS };
+        let body = { browseId: LIBRARY_PLAYLISTS, ...order };
         for (let page = 0; page < MAX_PLAYLIST_PAGES && body !== null; page++) {
             const response = await request("/browse", body);
             const continued = response.continuationContents?.gridContinuation;
@@ -139,7 +141,23 @@ window.musicPlayerContent ??= (() => {
             const continuation = nextToken(grid);
             body = continuation ? { continuation } : null;
         }
-        return { type: "playlists", playlists };
+        return playlists;
+    }
+
+    // Only for sorting: the playlists are there without it, too.
+    async function loadNewestIds() {
+        try {
+            const playlists = await loadLibrary({ params: RECENTLY_ADDED });
+            return playlists.map((playlist) => playlist.id);
+        } catch (error) {
+            console.warn("music-player: no order by date", error);
+            return [];
+        }
+    }
+
+    async function loadPlaylists() {
+        const [playlists, newest] = await Promise.all([loadLibrary({}), loadNewestIds()]);
+        return { type: "playlists", playlists, newest };
     }
 
     async function loadPlaylist({ id }) {

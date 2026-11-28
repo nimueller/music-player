@@ -36,6 +36,6 @@ Rectangle {
         hoverEnabled: true
         enabled: root.canAdd
         cursorShape: Qt.PointingHandCursor
-        onClicked: Player.addToPlaylist(root.modelData.id)
+        onClicked: Player.addToPlaylist(Player.trackToAdd, root.modelData.id)
     }
 }

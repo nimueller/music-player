@@ -93,6 +93,8 @@ pub enum Content {
     },
     Playlists {
         playlists: Vec<Card>,
+        /// The ids, the most recently added first. Empty if unknown.
+        newest: Vec<String>,
     },
     Playlist {
         id: String,
