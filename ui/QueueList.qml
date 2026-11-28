@@ -30,6 +30,11 @@ ListView {
         })
 
         IconButton {
+            icon: Theme.iconAddToPlaylist
+            size: 30
+            onClicked: Player.choosePlaylistFor(row.modelData)
+        }
+        IconButton {
             icon: Theme.iconUp
             size: 30
             enabled: row.index > 0

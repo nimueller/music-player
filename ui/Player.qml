@@ -26,6 +26,20 @@ Singleton {
     property bool isSearching: false
     property string errorText: ""
 
+    property var shelves: []
+    property bool isLoadingHome: false
+    property var playlists: []
+    property bool isLoadingPlaylists: false
+    property var openedPlaylist: null // a card
+    property var playlistTracks: []
+    property bool isLoadingPlaylist: false
+
+    // Adding a track to a playlist (PlaylistPicker.qml)
+    property var trackToAdd: null
+    property var playlistChoices: []
+    property bool isLoadingChoices: false
+    property string noticeText: ""
+
     property string lyricsId: ""
     property string lyrics: ""
     property bool isLoadingLyrics: false
@@ -70,6 +84,62 @@ Singleton {
         }
     }
 
+    function openTrack(track: var, playlistId: var): void {
+        send("open", {
+            id: track.id,
+            playlist_id: playlistId
+        });
+    }
+
+    function playPlaylist(id: string): void {
+        send("open_playlist", {
+            id: id
+        });
+    }
+
+    function loadHome(): void {
+        isLoadingHome = true;
+        send("load_home");
+    }
+
+    function loadPlaylists(): void {
+        isLoadingPlaylists = true;
+        send("load_playlists");
+    }
+
+    function loadPlaylist(card: var): void {
+        openedPlaylist = card;
+        playlistTracks = [];
+        isLoadingPlaylist = true;
+        send("load_playlist", {
+            id: card.id
+        });
+    }
+
+    function choosePlaylistFor(track: var): void {
+        trackToAdd = track;
+        playlistChoices = [];
+        isLoadingChoices = true;
+        send("load_playlist_choices", {
+            id: track.id
+        });
+    }
+
+    function addToPlaylist(playlistId: string): void {
+        send("add_to_playlist", {
+            id: trackToAdd.id,
+            playlist_id: playlistId
+        });
+    }
+
+    function stopLoading(): void {
+        isSearching = false;
+        isLoadingHome = false;
+        isLoadingPlaylists = false;
+        isLoadingPlaylist = false;
+        isLoadingChoices = false;
+    }
+
     function toggleLike(): void {
         send("set_like", {
             status: isLiked ? "INDIFFERENT" : "LIKE"
@@ -90,9 +160,26 @@ Singleton {
         case "lyrics":
             applyLyrics(message);
             break;
+        case "home":
+            shelves = message.shelves;
+            isLoadingHome = false;
+            break;
+        case "playlists":
+            playlists = message.playlists;
+            isLoadingPlaylists = false;
+            break;
+        case "playlist":
+            applyPlaylist(message);
+            break;
+        case "playlist_choices":
+            applyChoices(message);
+            break;
+        case "added_to_playlist":
+            applyAdded(message);
+            break;
         case "error":
             errorText = message.message;
-            isSearching = false;
+            stopLoading();
             break;
         }
     }
@@ -122,12 +209,48 @@ Singleton {
         isSearching = false;
     }
 
+    function applyPlaylist(message: var): void {
+        if (message.id !== openedPlaylist?.id) {
+            return;
+        }
+        playlistTracks = message.tracks;
+        isLoadingPlaylist = false;
+    }
+
+    function applyChoices(message: var): void {
+        if (message.id !== trackToAdd?.id) {
+            return;
+        }
+        playlistChoices = message.choices;
+        isLoadingChoices = false;
+    }
+
+    function applyAdded(message: var): void {
+        const choice = playlistChoices.find(entry => entry.id === message.playlist_id);
+        noticeText = "Added to " + (choice?.title ?? "the playlist");
+        if (message.id === trackToAdd?.id) {
+            trackToAdd = null;
+        }
+        if (message.playlist_id === openedPlaylist?.id) {
+            loadPlaylist(openedPlaylist);
+        }
+    }
+
     function applyLyrics(message: var): void {
         if (message.id !== lyricsId) {
             return;
         }
         lyrics = message.text ?? "";
         isLoadingLyrics = false;
+    }
+
+    onIsPearConnectedChanged: {
+        if (!isPearConnected) {
+            stopLoading();
+            return;
+        }
+        loadHome();
+        loadPlaylists();
     }
 
     Socket {
@@ -138,7 +261,7 @@ Singleton {
         onConnectedChanged: {
             if (!connected) {
                 root.isPearConnected = false;
-                root.isSearching = false;
+                root.stopLoading();
                 root.isLoadingLyrics = false;
                 root.lyricsId = "";
             }
@@ -154,6 +277,12 @@ Singleton {
         interval: 1000
         repeat: true
         onTriggered: socket.connected = true
+    }
+
+    Timer {
+        running: root.noticeText !== ""
+        interval: 4000
+        onTriggered: root.noticeText = ""
     }
 
     Timer {

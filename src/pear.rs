@@ -45,8 +45,10 @@ async fn exchange(
         tokio::select! {
             line = lines.next_line() => {
                 let line = line?.context("Pear was closed")?;
-                let message: PearMessage = serde_json::from_str(&line)?;
-                inputs.send(Input::Pear(message)).await?;
+                match serde_json::from_str::<PearMessage>(&line) {
+                    Ok(message) => inputs.send(Input::Pear(message)).await?,
+                    Err(reason) => eprintln!("unexpected message from Pear: {reason}"),
+                }
             }
             command = commands.recv() => {
                 let command = command.context("the player has stopped")?;

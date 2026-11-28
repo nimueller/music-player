@@ -37,5 +37,10 @@ Singleton {
     readonly property string iconUp: String.fromCodePoint(0xf0143)
     readonly property string iconDown: String.fromCodePoint(0xf0140)
     readonly property string iconSearch: String.fromCodePoint(0xf0349)
+    readonly property string iconAddToPlaylist: String.fromCodePoint(0xf0412)
+    readonly property string iconRadio: String.fromCodePoint(0xf0439)
+    readonly property string iconRefresh: String.fromCodePoint(0xf0450)
+    readonly property string iconBack: String.fromCodePoint(0xf004d)
+    readonly property string iconCheck: String.fromCodePoint(0xf012c)
     readonly property string iconMusic: String.fromCodePoint(0xf075a)
 }

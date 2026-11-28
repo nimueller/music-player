@@ -1,0 +1,31 @@
+import QtQuick
+
+// Search results, or the titles of a playlist
+ListView {
+    id: root
+
+    // Without one, a title is followed by its radio
+    property var playlistId: null
+
+    clip: true
+    spacing: 2
+    currentIndex: -1
+    highlightMoveDuration: 0
+    onModelChanged: currentIndex = -1
+
+    delegate: TrackRow {
+        id: row
+
+        required property var modelData
+
+        width: ListView.view.width
+        track: modelData
+        isCurrent: modelData.id === Player.currentTrack?.id
+        isSelected: ListView.isCurrentItem
+        onActivated: Player.openTrack(modelData, root.playlistId)
+
+        TrackActions {
+            track: row.modelData
+        }
+    }
+}

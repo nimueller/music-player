@@ -61,6 +61,13 @@ window.musicPlayer ??= (() => {
         return true;
     }
 
+    // The player's own volume isn't linear to the sliders', and there are two of
+    // them: the page's state has the value that both show.
+    function volumePercent() {
+        const playerState = document.querySelector("ytmusic-player-bar")?.getState?.().player;
+        return playerState?.volume ?? document.querySelector("#volume-slider")?.value ?? 0;
+    }
+
     function snapshot() {
         const player = document.querySelector("#movie_player");
         const video = document.querySelector("video");
@@ -73,18 +80,14 @@ window.musicPlayer ??= (() => {
             is_paused: video?.paused ?? true,
             is_loading: isLoading(player, video),
             duration: Number.isFinite(duration) ? Math.floor(duration) : 0,
-            // The player's own volume isn't linear to the slider's.
-            volume: document.querySelector("#volume-slider")?.value ?? 0,
+            volume: volumePercent(),
             like_status: document.querySelector("#like-button-renderer")?.likeStatus ?? "INDIFFERENT",
             repeat_mode: queueState()?.repeatMode ?? "NONE",
         };
         return { state, position: Math.floor(video?.currentTime ?? 0) };
     }
 
-    // Without its radio, the title would be the only one in the queue.
-    function open({ id }) {
-        choose(id);
-        const endpoint = { watchEndpoint: { videoId: id, playlistId: RADIO_PREFIX + id } };
+    function navigate(endpoint) {
         const event = new CustomEvent("yt-navigate", {
             bubbles: true,
             composed: true,
@@ -93,9 +96,21 @@ window.musicPlayer ??= (() => {
         find("ytmusic-app").dispatchEvent(event);
     }
 
+    // Outside of a playlist with its radio: the title would be the only one in
+    // the queue.
+    function open({ id, playlist_id }) {
+        choose(id);
+        const playlistId = playlist_id ?? RADIO_PREFIX + id;
+        navigate({ watchEndpoint: { videoId: id, playlistId } });
+    }
+
+    function openPlaylist({ id }) {
+        navigate({ watchPlaylistEndpoint: { playlistId: id } });
+    }
+
     async function enqueue({ id, play_next }) {
         if (queueItems().length === 0) {
-            open({ id });
+            open({ id, playlist_id: null });
             return;
         }
         const response = await find("ytmusic-app").networkManager.fetch("/music/get_queue", {
@@ -155,7 +170,9 @@ window.musicPlayer ??= (() => {
     }
 
     const commands = {
+        ...window.musicPlayerContent,
         open,
+        open_playlist: openPlaylist,
         enqueue,
         jump,
         remove,
@@ -170,9 +187,12 @@ window.musicPlayer ??= (() => {
         shuffle: () => find("ytmusic-player-bar").queue.shuffle(),
     };
 
-    // Without the commands' results: they can't always be passed on.
+    // Only the content's answers are passed on: other results, e.g. the page's
+    // own objects, can't be.
     async function run(request) {
-        await commands[request.command](request);
+        const result = await commands[request.command](request);
+        const isContent = Object.hasOwn(window.musicPlayerContent, request.command);
+        return isContent ? result : null;
     }
 
     return Object.freeze({ snapshot, run });

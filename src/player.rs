@@ -88,6 +88,7 @@ impl Player {
                 self.broadcast(Message::Position { seconds });
             }
             PearMessage::Error { message } => self.broadcast(error(message)),
+            PearMessage::Content(content) => self.broadcast(Message::Content(content)),
         }
     }
 

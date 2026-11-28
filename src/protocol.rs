@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::track::Track;
+use crate::track::{Card, PlaylistChoice, Shelf, Track};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -31,8 +31,14 @@ pub enum Request {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "command", rename_all = "snake_case")]
 pub enum PearCommand {
-    /// Plays the title now, like a click on it in YouTube Music.
+    /// Plays the title now, like a click on it in YouTube Music: in the
+    /// playlist or, without one, followed by its radio.
     Open {
+        id: String,
+        playlist_id: Option<String>,
+    },
+    /// Also plays radios, mixes and albums.
+    OpenPlaylist {
         id: String,
     },
     Enqueue {
@@ -63,6 +69,43 @@ pub enum PearCommand {
     },
     SwitchRepeat,
     Shuffle,
+    LoadHome,
+    LoadPlaylists,
+    LoadPlaylist {
+        id: String,
+    },
+    /// The playlists that the title can be added to.
+    LoadPlaylistChoices {
+        id: String,
+    },
+    AddToPlaylist {
+        id: String,
+        playlist_id: String,
+    },
+}
+
+/// Pear's answers, passed on to the interfaces.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Content {
+    Home {
+        shelves: Vec<Shelf>,
+    },
+    Playlists {
+        playlists: Vec<Card>,
+    },
+    Playlist {
+        id: String,
+        tracks: Vec<Track>,
+    },
+    PlaylistChoices {
+        id: String,
+        choices: Vec<PlaylistChoice>,
+    },
+    AddedToPlaylist {
+        id: String,
+        playlist_id: String,
+    },
 }
 
 /// From Pear to the daemon.
@@ -70,8 +113,14 @@ pub enum PearCommand {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum PearMessage {
     State(PlayerState),
-    Position { seconds: u64 },
-    Error { message: String },
+    Position {
+        seconds: u64,
+    },
+    Error {
+        message: String,
+    },
+    #[serde(untagged)]
+    Content(Content),
 }
 
 /// From the daemon to the interfaces.
@@ -96,6 +145,8 @@ pub enum Message {
     Error {
         message: String,
     },
+    #[serde(untagged)]
+    Content(Content),
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -137,6 +188,8 @@ mod tests {
     fn passes_commands_on_unchanged() {
         for command in [
             json!({"command": "toggle_pause"}),
+            json!({"command": "open", "id": "dQw4w9WgXcQ", "playlist_id": null}),
+            json!({"command": "load_playlist", "id": "LM"}),
             json!({"command": "move", "from": 3, "to": 1}),
             json!({"command": "enqueue", "id": "dQw4w9WgXcQ", "play_next": true}),
         ] {
@@ -152,6 +205,21 @@ mod tests {
     fn rejects_unknown_commands() {
         assert!(serde_json::from_str::<Request>(r#"{"command":"eval"}"#).is_err());
         assert!(serde_json::from_str::<Request>(r#"{"command":"jump","index":-1}"#).is_err());
+    }
+
+    #[test]
+    fn passes_content_on_unchanged() {
+        let content = json!({
+            "type": "playlist_choices",
+            "id": "dQw4w9WgXcQ",
+            "choices": [{"id": "PL1", "title": "Mine", "contains_track": true}],
+        });
+        let message: PearMessage = serde_json::from_value(content.clone()).unwrap();
+        let PearMessage::Content(answer) = message else {
+            panic!("the content wasn't recognised");
+        };
+        let message = Message::Content(answer);
+        assert_eq!(serde_json::to_value(message).unwrap(), content);
     }
 
     #[test]

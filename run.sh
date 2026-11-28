@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Builds the player, starts Pear with the script and the daemon, unless they
-# already run that way, and opens the window. If Pear runs without the script,
-# it is restarted, which interrupts the music. The music goes on when the
-# window is closed:
+# Builds the player, starts Pear with the script and the daemon, and opens the
+# window. If Pear runs without the script or with an older one, it is
+# restarted, which interrupts the music. The music goes on when the window is
+# closed:
 #   systemctl --user stop music-player      stops the daemon
 #   journalctl --user -u music-player       shows its messages
 # Starting Pear as usual, after quitting it, leaves the script out again.
@@ -32,6 +32,15 @@ find_pear() {
 
 runs_with_script() {
     tr '\0' '\n' <"/proc/$1/cmdline" | grep --quiet --fixed-strings --line-regexp "$project/pear/main.js"
+}
+
+# Pear reads the script only when it starts
+started_before_script_changed() {
+    local running_seconds
+    local changed
+    running_seconds="$(ps -o etimes= -p "$1")"
+    changed="$(stat --format=%Y "$project"/pear/*.js | sort --numeric-sort | tail -n 1)"
+    (($(date +%s) - running_seconds < changed))
 }
 
 quit_pear() {
@@ -73,15 +82,17 @@ cargo build --release --manifest-path "$project/Cargo.toml"
 pear="$(find_pear)"
 if [[ -z $pear ]]; then
     start_pear
-elif ! runs_with_script "$pear"; then
+elif ! runs_with_script "$pear" || started_before_script_changed "$pear"; then
     echo "Restarting Pear with the script"
     quit_pear "$pear"
     start_pear
 fi
 
-if ! systemctl --user --quiet is-active music-player; then
-    systemd-run --user --collect --unit=music-player \
-        --property=Restart=on-failure --property=RestartSec=1 \
-        "$project/target/release/music-player"
+# Restarting it doesn't interrupt the music and runs the current build
+if systemctl --user --quiet is-active music-player; then
+    systemctl --user stop music-player
 fi
+systemd-run --user --collect --unit=music-player \
+    --property=Restart=on-failure --property=RestartSec=1 \
+    "$project/target/release/music-player"
 exec qs -p "$project/ui"

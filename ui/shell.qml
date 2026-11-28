@@ -25,7 +25,7 @@ ShellRoot {
         }
         Shortcut {
             sequences: ["Ctrl+F", "/"]
-            onActivated: searchPane.focusSearch()
+            onActivated: browsePane.focusSearch()
         }
         Shortcut {
             sequence: "Ctrl+Right"
@@ -38,6 +38,16 @@ ShellRoot {
         Shortcut {
             sequence: "Ctrl+L"
             onActivated: Player.toggleLike()
+        }
+        Shortcut {
+            sequence: "Ctrl+P"
+            enabled: Player.currentTrack !== null
+            onActivated: Player.choosePlaylistFor(Player.currentTrack)
+        }
+        Shortcut {
+            sequence: "Escape"
+            enabled: Player.trackToAdd !== null
+            onActivated: Player.trackToAdd = null
         }
 
         ColumnLayout {
@@ -65,8 +75,8 @@ ShellRoot {
                 Layout.fillHeight: true
                 spacing: Theme.spacing
 
-                SearchPane {
-                    id: searchPane
+                BrowsePane {
+                    id: browsePane
 
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -82,6 +92,17 @@ ShellRoot {
             Controls {
                 Layout.fillWidth: true
             }
+        }
+
+        PlaylistPicker {
+            anchors.fill: parent
+            visible: Player.trackToAdd !== null
+        }
+
+        Notice {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 100
         }
     }
 }

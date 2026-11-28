@@ -42,6 +42,12 @@ Rectangle {
                 }
             }
             IconButton {
+                icon: Theme.iconAddToPlaylist
+                size: 42
+                enabled: Player.currentTrack !== null
+                onClicked: Player.choosePlaylistFor(Player.currentTrack)
+            }
+            IconButton {
                 icon: Player.isLiked ? Theme.iconLike : Theme.iconLikeOutline
                 size: 42
                 isActive: Player.isLiked
