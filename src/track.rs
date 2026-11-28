@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 const VIDEO_ID_LENGTH: usize = 11;
-const WATCH_URL: &str = "https://www.youtube.com/watch?v=";
+pub const WATCH_URL: &str = "https://www.youtube.com/watch?v=";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Track {
@@ -18,7 +18,7 @@ impl Track {
     /// Clients send tracks back to the daemon. Only a real video id may reach
     /// mpv, which would otherwise open any URL or local file.
     pub fn has_valid_id(&self) -> bool {
-        self.id.len() == VIDEO_ID_LENGTH && self.id.bytes().all(is_video_id_byte)
+        is_video_id(&self.id)
     }
 
     pub fn url(&self) -> String {
@@ -31,6 +31,10 @@ impl Track {
         }
         format!("{} - {}", self.artist, self.title)
     }
+}
+
+pub fn is_video_id(id: &str) -> bool {
+    id.len() == VIDEO_ID_LENGTH && id.bytes().all(is_video_id_byte)
 }
 
 fn is_video_id_byte(byte: u8) -> bool {

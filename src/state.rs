@@ -3,6 +3,7 @@
 use serde_json::Value;
 
 use crate::protocol::{Message, PlayerState};
+use crate::track::Track;
 
 /// The state, and the last position that clients were told.
 #[derive(Default)]
@@ -25,6 +26,19 @@ impl Playback {
         Some(Message::State(self.state.clone()))
     }
 
+    pub fn set_loading(&mut self, is_loading: bool) -> Option<Message> {
+        if self.state.is_loading == is_loading {
+            return None;
+        }
+        self.state.is_loading = is_loading;
+        Some(Message::State(self.state.clone()))
+    }
+
+    /// The track that plays after the current one.
+    pub fn next_track(&self) -> Option<&Track> {
+        self.state.queue.get(self.state.current? + 1)
+    }
+
     /// mpv reports the position many times per second; clients show seconds.
     fn apply_position(&mut self, value: &Value) -> Option<Message> {
         let position = value.as_f64().map(|seconds| seconds.max(0.0) as u64);
@@ -42,6 +56,9 @@ impl Playback {
             "pause" => state.is_paused = value.as_bool().unwrap_or(false),
             "duration" => state.duration = value.as_f64().unwrap_or(0.0),
             "volume" => state.volume = value.as_f64().unwrap_or(0.0),
+            // Only this ends the loading when nothing is left to play: a file
+            // also ends when the next one is about to load.
+            "idle-active" if value.as_bool() == Some(true) => state.is_loading = false,
             // A track number while the video is shown, otherwise false.
             "vid" => state.is_video_visible = value.is_number(),
             _ => {}
@@ -89,6 +106,34 @@ mod tests {
         let mut playback = Playback::default();
         assert!(playback.apply("pause", &json!(true)).is_some());
         assert_eq!(playback.apply("pause", &json!(true)), None);
+    }
+
+    #[test]
+    fn knows_the_next_track() {
+        let mut playback = Playback::default();
+        playback.state.queue = vec![sample("dQw4w9WgXcQ"), sample("i_Q88T1HI_w")];
+        assert_eq!(playback.next_track(), None);
+        playback.state.current = Some(0);
+        assert_eq!(playback.next_track(), Some(&sample("i_Q88T1HI_w")));
+        playback.state.current = Some(1);
+        assert_eq!(playback.next_track(), None);
+    }
+
+    #[test]
+    fn stops_loading_when_idle() {
+        let mut playback = Playback::default();
+        playback.set_loading(true);
+        playback.apply("idle-active", &json!(false));
+        assert!(playback.state.is_loading);
+        playback.apply("idle-active", &json!(true));
+        assert!(!playback.state.is_loading);
+    }
+
+    #[test]
+    fn reports_loading_once() {
+        let mut playback = Playback::default();
+        assert!(playback.set_loading(true).is_some());
+        assert_eq!(playback.set_loading(true), None);
     }
 
     #[test]

@@ -10,10 +10,13 @@ use tokio::sync::{broadcast, mpsc};
 use crate::catalog::Catalog;
 use crate::mpv::{MpvCommands, MpvEvent, MpvEvents};
 use crate::protocol::{Message, Request, SearchKind};
+use crate::resolver::Preparer;
 use crate::state::Playback;
 use crate::track::Track;
 
 const MAX_VOLUME: f64 = 100.0;
+// The first results are the likeliest to be played.
+const PREPARED_RESULTS: usize = 3;
 
 /// What reaches the player from outside of mpv.
 pub enum Input {
@@ -33,6 +36,7 @@ pub enum Input {
 pub struct Player {
     mpv: MpvCommands,
     catalog: Arc<Catalog>,
+    preparer: Preparer,
     playback: Playback,
     // Counts the replaced queues: a radio that arrives late for an earlier
     // queue is dropped.
@@ -44,12 +48,14 @@ pub struct Player {
 impl Player {
     pub fn new(
         mpv: MpvCommands,
+        preparer: Preparer,
         inputs: mpsc::Sender<Input>,
         updates: broadcast::Sender<Message>,
     ) -> Self {
         Self {
             mpv,
             catalog: Arc::default(),
+            preparer,
             playback: Playback::default(),
             generation: 0,
             inputs,
@@ -76,11 +82,33 @@ impl Player {
     fn handle_event(&mut self, event: MpvEvent) {
         let message = match event {
             MpvEvent::Property { name, value } => self.playback.apply(&name, &value),
-            MpvEvent::PlaybackFailed { reason } => Some(error(format!("can't play: {reason}"))),
+            MpvEvent::Loading => self.playback.set_loading(true),
+            MpvEvent::Loaded => self.playback.set_loading(false),
+            MpvEvent::PlaybackFailed { reason } => Some(self.handle_failure(&reason)),
             MpvEvent::CommandFailed { reason } => Some(error(format!("mpv: {reason}"))),
         };
         if let Some(message) = message {
             self.broadcast(message);
+        }
+        self.prepare_next();
+    }
+
+    /// A prepared stream may have stopped working: the next try looks it up
+    /// again.
+    fn handle_failure(&mut self, reason: &str) -> Message {
+        if let Some(state) = self.playback.set_loading(false) {
+            self.broadcast(state);
+        }
+        if let Err(problem) = self.preparer.clear() {
+            eprintln!("can't clear the prepared streams: {problem:#}");
+        }
+        error(format!("can't play: {reason}"))
+    }
+
+    /// Does nothing if the track was already prepared.
+    fn prepare_next(&self) {
+        if let Some(track) = self.playback.next_track() {
+            self.preparer.prepare(&track.id);
         }
     }
 
@@ -103,6 +131,7 @@ impl Player {
     ) -> Result<()> {
         match request {
             Request::Search { query, kind } => self.search(query, kind, reply),
+            Request::Prepare { id } => self.preparer.prepare(&id),
             Request::Lyrics { id } => self.fetch_lyrics(id, reply),
             Request::Play { track } | Request::Enqueue { track } if !track.has_valid_id() => {
                 send_reply(&reply, error("invalid video id".to_owned())).await;
@@ -136,6 +165,7 @@ impl Player {
         self.playback.state.queue = vec![track];
         // mpv doesn't report the position again if it was 0 before.
         self.playback.state.current = Some(0);
+        self.playback.state.is_loading = true;
         self.broadcast_state();
         Ok(())
     }
@@ -145,6 +175,7 @@ impl Player {
             self.mpv.append(&track).await?;
             self.playback.state.queue.push(track);
         }
+        self.prepare_next();
         self.broadcast_state();
         Ok(())
     }
@@ -168,13 +199,19 @@ impl Player {
 
     fn search(&self, query: String, kind: SearchKind, reply: mpsc::Sender<Message>) {
         let catalog = Arc::clone(&self.catalog);
+        let preparer = self.preparer.clone();
         tokio::spawn(async move {
             let message = match catalog.search(&query, kind).await {
-                Ok(tracks) => Message::Results {
-                    query,
-                    kind,
-                    tracks,
-                },
+                Ok(tracks) => {
+                    for track in tracks.iter().take(PREPARED_RESULTS) {
+                        preparer.prepare(&track.id);
+                    }
+                    Message::Results {
+                        query,
+                        kind,
+                        tracks,
+                    }
+                }
                 Err(reason) => error(format!("search failed: {reason:#}")),
             };
             send_reply(&reply, message).await;

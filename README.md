@@ -10,6 +10,12 @@ A fast player for YouTube Music, as a prototype that needs no account.
   streams with yt-dlp and decodes on the GPU where it can. It has to come from
   the system, not from Nix, to find the NVIDIA driver.
 
+YouTube makes most streams available only some seconds after they were looked
+up, depending on the ads it would show. The player keeps to that time, but
+looks up early what is likely to be played: the next track, the first search
+results and the track under the mouse (`src/resolver.rs`). Other tracks still
+take several seconds to start.
+
 ## Running it
 
 Needs Rust, mpv, yt-dlp, Deno and Quickshell; with mpv-mpris, media keys and
@@ -34,7 +40,7 @@ The calls to YouTube aren't an official API and can break when it changes.
 
 ## Next steps
 
-- [ ] 4K playback and synchronisation in a real mpv window, the time to start
+- [ ] 4K playback and synchronisation in a real mpv window
 - [ ] Lyrics in the interface (the daemon already delivers them)
 - [ ] Keep the queue across restarts
 - [ ] Library, likes and playlists: needs a sign-in, kept in the keyring

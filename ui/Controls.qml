@@ -34,7 +34,7 @@ Rectangle {
             }
             Label {
                 Layout.fillWidth: true
-                text: Player.currentTrack?.artist ?? ""
+                text: Player.isLoading ? "Loading…" : (Player.currentTrack?.artist ?? "")
                 color: Theme.subtext
             }
         }

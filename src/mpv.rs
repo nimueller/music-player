@@ -13,6 +13,7 @@ use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::process::{Child, Command};
 use tokio::time::sleep;
 
+use crate::resolver;
 use crate::track::Track;
 
 const START_ATTEMPTS: u32 = 100;
@@ -28,15 +29,16 @@ const OPTIONS: &[&str] = &[
     "--idle=yes",
     "--force-window=no",
     "--hwdec=auto-safe",
-    "--prefetch-playlist=yes",
     "--gapless-audio=weak",
     "--title=${media-title}",
     "--wayland-app-id=music-player-video",
     // The video stream is only opened once the video is shown.
     "--vid=no",
-    "--ytdl-format=bestvideo+bestaudio/best",
     "--ytdl-raw-options=ignore-config=",
 ];
+
+// By default, these end mpv and with it the music. They only hide the video.
+const CLOSING_KEYS: &[&str] = &["CLOSE_WIN", "q", "Q", "POWER", "STOP"];
 
 pub const OBSERVED_PROPERTIES: &[&str] = &[
     "playlist-pos",
@@ -45,11 +47,14 @@ pub const OBSERVED_PROPERTIES: &[&str] = &[
     "duration",
     "volume",
     "vid",
+    "idle-active",
 ];
 
 #[derive(Debug, PartialEq)]
 pub enum MpvEvent {
     Property { name: String, value: Value },
+    Loading,
+    Loaded,
     PlaybackFailed { reason: String },
     CommandFailed { reason: String },
 }
@@ -74,9 +79,12 @@ pub struct MpvEvents {
 }
 
 /// mpv ends together with the returned process handle.
-pub async fn start(socket: &Path) -> Result<(Child, MpvCommands, MpvEvents)> {
+pub async fn start(
+    socket: &Path,
+    resolver_program: &Path,
+) -> Result<(Child, MpvCommands, MpvEvents)> {
     remove_stale_socket(socket)?;
-    let mut process = spawn(socket)?;
+    let mut process = spawn(socket, resolver_program)?;
     let stream = connect(socket, &mut process).await?;
     let (reader, writer) = stream.into_split();
     let mut commands = MpvCommands { writer };
@@ -84,6 +92,9 @@ pub async fn start(socket: &Path) -> Result<(Child, MpvCommands, MpvEvents)> {
         commands
             .send(json!(["observe_property", index + 1, property]))
             .await?;
+    }
+    for key in CLOSING_KEYS {
+        commands.send(json!(["keybind", key, "set vid no"])).await?;
     }
     let events = MpvEvents {
         lines: BufReader::new(reader).lines(),
@@ -98,10 +109,15 @@ fn remove_stale_socket(socket: &Path) -> Result<()> {
     Ok(())
 }
 
-fn spawn(socket: &Path) -> Result<Child> {
+fn spawn(socket: &Path, resolver_program: &Path) -> Result<Child> {
     let mut command = Command::new("mpv");
     command.args(OPTIONS);
     command.arg(format!("--input-ipc-server={}", socket.display()));
+    command.arg(format!("--ytdl-format={}", resolver::FORMAT));
+    command.arg(format!(
+        "--script-opts-append=ytdl_hook-ytdl_path={}",
+        resolver_program.display()
+    ));
     if PathBuf::from(MPRIS_SCRIPT).exists() {
         command.arg(format!("--script={MPRIS_SCRIPT}"));
     }
@@ -186,6 +202,8 @@ fn parse(line: &str) -> Result<Option<MpvEvent>> {
             let reason = raw.file_error.unwrap_or_else(|| "unknown error".to_owned());
             Some(MpvEvent::PlaybackFailed { reason })
         }
+        Some("start-file") => Some(MpvEvent::Loading),
+        Some("playback-restart") => Some(MpvEvent::Loaded),
         Some(_) => None,
         None => raw
             .error
@@ -226,10 +244,8 @@ mod tests {
             reason: "loading failed".to_owned(),
         };
         assert_eq!(parse(failed).unwrap(), Some(expected));
-        assert_eq!(
-            parse(r#"{"event":"end-file","reason":"eof"}"#).unwrap(),
-            None
-        );
+        let ended = r#"{"event":"end-file","reason":"eof"}"#;
+        assert_eq!(parse(ended).unwrap(), None);
     }
 
     #[test]

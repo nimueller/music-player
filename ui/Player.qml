@@ -13,6 +13,7 @@ Singleton {
     property int currentIndex: -1
     readonly property var currentTrack: queue[currentIndex] ?? null
     property bool isPaused: false
+    property bool isLoading: false
     property bool isVideoVisible: false
     property real duration: 0
     property real volume: 100
@@ -67,6 +68,7 @@ Singleton {
         queue = state.queue;
         currentIndex = state.current ?? -1;
         isPaused = state.is_paused;
+        isLoading = state.is_loading;
         isVideoVisible = state.is_video_visible;
         duration = state.duration;
         volume = state.volume;

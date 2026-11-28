@@ -43,6 +43,10 @@ pub enum Request {
     Lyrics {
         id: String,
     },
+    /// The track may be played soon: look up its streams now.
+    Prepare {
+        id: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -73,6 +77,8 @@ pub struct PlayerState {
     pub queue: Vec<Track>,
     pub current: Option<usize>,
     pub is_paused: bool,
+    /// From choosing a track until it can be heard.
+    pub is_loading: bool,
     pub is_video_visible: bool,
     pub duration: f64,
     pub volume: f64,

@@ -17,6 +17,7 @@ done
 cargo build --release --manifest-path "$project/Cargo.toml"
 if ! systemctl --user --quiet is-active music-player; then
     systemd-run --user --collect --unit=music-player \
+        --property=Restart=on-failure --property=RestartSec=1 \
         "$project/target/release/music-player"
 fi
 exec qs -p "$project/ui"

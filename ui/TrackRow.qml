@@ -26,6 +26,16 @@ Rectangle {
         onClicked: root.activated()
     }
 
+    // Resting on a track: it may be played next
+    Timer {
+        running: mouse.containsMouse
+        interval: 300
+        onTriggered: Player.send({
+            command: "prepare",
+            id: root.track.id
+        })
+    }
+
     RowLayout {
         anchors.fill: parent
         anchors.margins: 6
