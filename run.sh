@@ -12,6 +12,9 @@ project="$(dirname "$(realpath "$0")")"
 pear_socket="${XDG_RUNTIME_DIR:?}/music-player/pear.sock"
 quit_attempts=60
 app_id=music-player # also in ui/shell.qml
+# For the window: Quickshell's allocator (jemalloc) otherwise keeps much of the
+# memory that loading the covers needed, about 70 MiB.
+allocator_options=narenas:2,dirty_decay_ms:1000,muzzy_decay_ms:0
 
 # Started from the launcher, nobody would see the message
 fail() {
@@ -112,4 +115,4 @@ systemd-run --user --collect --unit=music-player \
     --property=Restart=on-failure --property=RestartSec=1 \
     "$project/target/release/music-player"
 # Without Hyprland, at least no second window
-exec qs --no-duplicate -p "$project/ui"
+exec env MALLOC_CONF="$allocator_options" qs --no-duplicate -p "$project/ui"

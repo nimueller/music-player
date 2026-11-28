@@ -93,6 +93,11 @@ ColumnLayout {
             icon: Theme.iconRefresh
             onClicked: Player.loadHome()
         }
+        IconButton {
+            icon: Theme.iconWindow
+            enabled: Player.isPearConnected
+            onClicked: Player.showPear()
+        }
         TabButton {
             visible: root.view === "search"
             text: "Songs"

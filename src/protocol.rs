@@ -69,6 +69,8 @@ pub enum PearCommand {
     },
     SwitchRepeat,
     Shuffle,
+    /// Brings up Pear's own window, e.g. to sign in.
+    ShowWindow,
     LoadHome,
     LoadPlaylists,
     LoadPlaylist {

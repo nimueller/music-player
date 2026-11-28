@@ -10,9 +10,33 @@ window.musicPlayer ??= (() => {
     const RADIO_PREFIX = "RDAMVM";
     const PLAYING = 1;
     const BUFFERING = 3;
+    // The whole state is read again after this time without any change, in
+    // case YouTube Music has changed something without an event.
+    const HEARTBEAT = 5000;
+    const STATE_EVENTS = [
+        "play",
+        "pause",
+        "playing",
+        "waiting",
+        "ended",
+        "durationchange",
+        "volumechange",
+    ];
+    const LIKE_ATTRIBUTE = "like-status";
 
     let chosenAt = null;
     let chosenId = null;
+
+    // What nextChange() has to report, and who waits for it
+    let hasStateChanged = true;
+    let wasLoading = false;
+    let reportedPosition = -1;
+    let waiting = [];
+    let heartbeatTimer = null;
+    let observedStore = null;
+    let observedPlayer = null;
+    let knownQueue = null;
+    let knownVolume = null;
 
     const find = (selector) => {
         const element = document.querySelector(selector);
@@ -45,6 +69,8 @@ window.musicPlayer ??= (() => {
     function choose(id) {
         chosenId = id;
         chosenAt = Date.now();
+        markStateChanged();
+        setTimeout(markStateChanged, LOADING_TIMEOUT + 1);
     }
 
     function isLoading(player, video) {
@@ -68,23 +94,111 @@ window.musicPlayer ??= (() => {
         return playerState?.volume ?? document.querySelector("#volume-slider")?.value ?? 0;
     }
 
-    function snapshot() {
+    function readState() {
         const player = document.querySelector("#movie_player");
         const video = document.querySelector("video");
         const items = queueItems();
         const current = items.findIndex((item) => rendererOf(item)?.selected === true);
         const duration = video?.duration;
-        const state = {
+        wasLoading = isLoading(player, video);
+        knownQueue = queueState();
+        knownVolume = volumePercent();
+        return {
             queue: items.map(trackOf),
             current: current === -1 ? null : current,
             is_paused: video?.paused ?? true,
-            is_loading: isLoading(player, video),
+            is_loading: wasLoading,
             duration: Number.isFinite(duration) ? Math.floor(duration) : 0,
-            volume: volumePercent(),
+            volume: knownVolume,
             like_status: document.querySelector("#like-button-renderer")?.likeStatus ?? "INDIFFERENT",
             repeat_mode: queueState()?.repeatMode ?? "NONE",
         };
-        return { state, position: Math.floor(video?.currentTime ?? 0) };
+    }
+
+    const currentPosition = () => Math.floor(document.querySelector("video")?.currentTime ?? 0);
+
+    function takeChange() {
+        const state = hasStateChanged ? readState() : null;
+        hasStateChanged = false;
+        reportedPosition = currentPosition();
+        return { state, position: reportedPosition };
+    }
+
+    function report() {
+        if (waiting.length === 0) {
+            return;
+        }
+        clearTimeout(heartbeatTimer);
+        const change = takeChange();
+        const answers = waiting;
+        waiting = [];
+        for (const answer of answers) {
+            answer(change);
+        }
+    }
+
+    function markStateChanged() {
+        hasStateChanged = true;
+        report();
+    }
+
+    function checkStore() {
+        if (queueState() !== knownQueue || volumePercent() !== knownVolume) {
+            markStateChanged();
+        }
+    }
+
+    // Several times per second while playing
+    function handleTime() {
+        if (wasLoading) {
+            markStateChanged();
+        } else if (currentPosition() !== reportedPosition) {
+            checkStore();
+            report();
+        }
+    }
+
+    // They don't exist from the start, and may be replaced.
+    function observePlayer() {
+        const store = document.querySelector("#queue")?.queue?.store?.store;
+        if (store !== undefined && store !== observedStore) {
+            observedStore = store;
+            store.subscribe?.(checkStore);
+        }
+        const player = document.querySelector("#movie_player");
+        if (player?.addEventListener !== undefined && player !== observedPlayer) {
+            observedPlayer = player;
+            player.addEventListener("onStateChange", markStateChanged);
+        }
+    }
+
+    function observeLikes() {
+        const observer = new MutationObserver((changes) => {
+            if (changes.some((change) => change.target.id === "like-button-renderer")) {
+                markStateChanged();
+            }
+        });
+        const options = { subtree: true, attributes: true, attributeFilter: [LIKE_ATTRIBUTE] };
+        observer.observe(document.documentElement, options);
+    }
+
+    function snapshot() {
+        observePlayer();
+        hasStateChanged = true;
+        return takeChange();
+    }
+
+    // Answers at once if something has changed since the last answer.
+    function nextChange() {
+        observePlayer();
+        if (hasStateChanged || currentPosition() !== reportedPosition) {
+            return takeChange();
+        }
+        return new Promise((resolve) => {
+            waiting.push(resolve);
+            clearTimeout(heartbeatTimer);
+            heartbeatTimer = setTimeout(markStateChanged, HEARTBEAT);
+        });
     }
 
     function navigate(endpoint) {
@@ -191,9 +305,18 @@ window.musicPlayer ??= (() => {
     // own objects, can't be.
     async function run(request) {
         const result = await commands[request.command](request);
+        markStateChanged();
         const isContent = Object.hasOwn(window.musicPlayerContent, request.command);
         return isContent ? result : null;
     }
 
-    return Object.freeze({ snapshot, run });
+    // Media events don't bubble, but can be captured.
+    for (const name of STATE_EVENTS) {
+        document.addEventListener(name, markStateChanged, true);
+    }
+    document.addEventListener("timeupdate", handleTime, true);
+    document.addEventListener("seeked", handleTime, true);
+    observeLikes();
+
+    return Object.freeze({ snapshot, nextChange, run });
 })();

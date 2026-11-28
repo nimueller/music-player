@@ -15,9 +15,14 @@ const PAGE_ORIGIN = "https://music.youtube.com";
 const PAGE_SCRIPT = ["content.js", "page.js"]
     .map((name) => fs.readFileSync(path.join(__dirname, name), "utf8"))
     .join("\n");
-const POLL_INTERVAL = 250;
-// While the page is loading, scripts in it may never answer.
-const POLL_TIMEOUT = 10000;
+// Changes often come in groups.
+const BATCH_DELAY = 50;
+const RETRY_DELAY = 1000;
+// While the page is loading, scripts in it may never answer. Otherwise it
+// answers earlier than this, also without a change (HEARTBEAT in page.js).
+const WATCH_TIMEOUT = 15000;
+// Until the desktop has noticed that a closed window is gone
+const REOPEN_DELAY = 200;
 // A long playlist takes several requests.
 const COMMAND_TIMEOUT = 30000;
 const MAX_LINE_LENGTH = 10000;
@@ -49,6 +54,7 @@ const COMMANDS = {
     set_like: ({ status }) => LIKE_STATUSES.includes(status),
     switch_repeat: () => true,
     shuffle: () => true,
+    show_window: () => true,
     load_home: () => true,
     load_playlists: () => true,
     load_playlist: ({ id }) => isPlaylistId(id),
@@ -59,15 +65,19 @@ const COMMANDS = {
 const clients = new Set();
 let lastState = "";
 let lastPosition = -1;
-let pollTimer = null;
-let isPolling = false;
+let currentWatch = 0;
+
+let mainWindow = null;
+let isQuitting = false;
+
+const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 function findPage() {
     const pages = BrowserWindow.getAllWindows().map((window) => window.webContents);
     return pages.find((page) => URL.parse(page.getURL())?.origin === PAGE_ORIGIN);
 }
 
-async function runInPage(call, timeLimit) {
+async function runInPage(code, timeLimit) {
     const page = findPage();
     if (page === undefined) {
         throw new Error("YouTube Music isn't open in Pear");
@@ -76,7 +86,7 @@ async function runInPage(call, timeLimit) {
     const timeout = new Promise((_, reject) => {
         timer = setTimeout(() => reject(new Error("the page doesn't answer")), timeLimit);
     });
-    const result = page.executeJavaScript(`${PAGE_SCRIPT}\n${call}`, true);
+    const result = page.executeJavaScript(code, true);
     try {
         return await Promise.race([result, timeout]);
     } finally {
@@ -96,7 +106,8 @@ function broadcast(message) {
 
 function publish({ state, position }) {
     const serialized = JSON.stringify(state);
-    if (serialized !== lastState) {
+    // Without a state, only the position has changed.
+    if (state !== null && serialized !== lastState) {
         lastState = serialized;
         broadcast({ type: "state", ...state });
     }
@@ -106,22 +117,57 @@ function publish({ state, position }) {
     }
 }
 
-async function poll() {
-    if (isPolling) {
-        return;
+// The page answers when something has changed. A newer watch, e.g. of a newly
+// loaded page, replaces an older one, whose page may never answer.
+async function watch() {
+    const watchNumber = ++currentWatch;
+    const isCurrent = () => watchNumber === currentWatch && clients.size > 0;
+    let isInstalled = false;
+    while (isCurrent()) {
+        try {
+            const change = isInstalled
+                ? await runInPage("musicPlayer.nextChange()", WATCH_TIMEOUT)
+                : await runInPage(`${PAGE_SCRIPT}\nmusicPlayer.snapshot()`, COMMAND_TIMEOUT);
+            isInstalled = true;
+            if (isCurrent()) {
+                publish(change);
+            }
+            await sleep(BATCH_DELAY);
+        } catch {
+            // The page is loading or was closed: try again.
+            isInstalled = false;
+            await sleep(RETRY_DELAY);
+        }
     }
-    isPolling = true;
-    clearTimeout(pollTimer);
-    try {
-        publish(await runInPage("musicPlayer.snapshot()", POLL_TIMEOUT));
-    } catch {
-        // The page is loading or was closed: the next poll tries again.
-    } finally {
-        isPolling = false;
+}
+
+function showWindow() {
+    if (mainWindow === null) {
+        throw new Error("Pear has no window");
     }
-    if (clients.size > 0) {
-        pollTimer = setTimeout(poll, POLL_INTERVAL);
-    }
+    mainWindow.show();
+    mainWindow.focus();
+}
+
+// Pear would quit with its window, and the music would stop. The window isn't
+// kept hidden: YouTube Music sometimes stopped playing in a hidden one. Opening
+// it again without the focus lets the desktop's rules put it out of sight.
+function keepOpen(window) {
+    window.on("close", (event) => {
+        if (isQuitting) {
+            return;
+        }
+        event.preventDefault();
+        window.hide();
+        setTimeout(() => {
+            if (!window.isDestroyed()) {
+                window.showInactive();
+            }
+        }, REOPEN_DELAY);
+    });
+    window.on("closed", () => {
+        mainWindow = null;
+    });
 }
 
 async function handleLine(client, line) {
@@ -131,12 +177,15 @@ async function handleLine(client, line) {
         if (!isKnown || !COMMANDS[request.command](request)) {
             throw new Error("invalid command");
         }
+        if (request.command === "show_window") {
+            showWindow();
+            return;
+        }
         const call = `musicPlayer.run(${JSON.stringify(request)})`;
-        const answer = await runInPage(call, COMMAND_TIMEOUT);
+        const answer = await runInPage(`${PAGE_SCRIPT}\n${call}`, COMMAND_TIMEOUT);
         if (answer !== null) {
             send(client, answer);
         }
-        await poll();
     } catch (error) {
         // The page also rejects requests with something else than an Error.
         const message = error?.message || "YouTube Music refused the request";
@@ -165,7 +214,7 @@ function accept(client) {
     client.on("close", () => clients.delete(client));
     // "close" follows and removes the client.
     client.on("error", () => {});
-    poll();
+    watch();
 }
 
 function listen(socket) {
@@ -182,6 +231,28 @@ function listenIfUnused(socket) {
     probe.on("connect", () => probe.destroy());
     probe.on("error", () => listen(socket));
 }
+
+app.on("before-quit", () => {
+    isQuitting = true;
+});
+
+// Pear's first window is its main one. Others, e.g. for signing in to another
+// service, close as usual.
+app.on("browser-window-created", (_event, window) => {
+    if (mainWindow === null) {
+        mainWindow = window;
+        keepOpen(window);
+    }
+});
+
+// A newly loaded page doesn't have the script yet.
+app.on("web-contents-created", (_event, contents) => {
+    contents.on("dom-ready", () => {
+        if (contents === findPage()) {
+            watch();
+        }
+    });
+});
 
 app.whenReady().then(() => {
     const runtime = process.env.XDG_RUNTIME_DIR;

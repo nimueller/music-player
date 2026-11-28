@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 
 // The connection to the daemon (src/protocol.rs describes the messages).
@@ -9,6 +10,8 @@ Singleton {
     id: root
 
     readonly property bool isDaemonConnected: socket.connected
+    // Its dashes and underscores differ between its packages
+    readonly property string pearClass: "^com.github.th.ch.youtube.music$"
     property bool isPearConnected: false
     property var queue: []
     property int currentIndex: -1
@@ -138,6 +141,13 @@ Singleton {
             id: track.id,
             playlist_id: playlistId
         });
+    }
+
+    // For what this interface can't do, e.g. signing in. On Hyprland, the
+    // window may be on a hidden workspace, which the focus brings up.
+    function showPear(): void {
+        send("show_window");
+        focusPear.restart();
     }
 
     function stopLoading(): void {
@@ -278,6 +288,14 @@ Singleton {
         parser: SplitParser {
             onRead: line => root.handleMessage(JSON.parse(line))
         }
+    }
+
+    // Until the window is there
+    Timer {
+        id: focusPear
+
+        interval: 300
+        onTriggered: Hyprland.dispatch(`hl.dsp.focus({ window = "class:${root.pearClass}" })`)
     }
 
     // The daemon may start after the window, or be restarted
