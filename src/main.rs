@@ -1,60 +1,41 @@
-//! The music player's daemon: searches YouTube Music, keeps the queue and
-//! plays it with mpv. User interfaces connect to
+//! The music player's daemon: searches YouTube Music and connects user
+//! interfaces with Pear Desktop, which plays the music. They connect to
 //! `$XDG_RUNTIME_DIR/music-player/control.sock` (see `protocol.rs`).
-//!
-//! With arguments, it stands in for yt-dlp instead (see `resolver.rs`).
 
 mod catalog;
-mod mpv;
+mod pear;
 mod player;
 mod protocol;
-mod resolver;
 mod server;
-mod state;
 mod track;
 
 use std::fs::DirBuilder;
 use std::os::unix::fs::DirBuilderExt;
-use std::path::{Path, PathBuf};
-use std::process::ExitCode;
+use std::path::PathBuf;
 
 use anyhow::{Context, Result};
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::{broadcast, mpsc};
 
 use crate::player::Player;
-use crate::resolver::Preparer;
 
-const INPUT_CAPACITY: usize = 64;
-const UPDATE_CAPACITY: usize = 256;
+const CHANNEL_CAPACITY: usize = 64;
 const ONLY_OWNER: u32 = 0o700;
 
-fn main() -> Result<ExitCode> {
-    let directory = create_runtime_directory()?;
-    let streams = directory.join("streams");
-    let arguments: Vec<String> = std::env::args().skip(1).collect();
-    if arguments.is_empty() {
-        run_daemon(&directory, streams)?;
-        return Ok(ExitCode::SUCCESS);
-    }
-    resolver::run(&arguments, &streams)
-}
-
 #[tokio::main(flavor = "current_thread")]
-async fn run_daemon(directory: &Path, streams: PathBuf) -> Result<()> {
+async fn main() -> Result<()> {
+    let directory = create_runtime_directory()?;
     let listener = server::bind(&directory.join("control.sock")).await?;
-    let program = std::env::current_exe()?;
-    let preparer = Preparer::new(program.clone(), streams);
-    preparer.clear()?;
-    let (_mpv_process, commands, events) =
-        mpv::start(&directory.join("mpv.sock"), &program).await?;
-    let (input_sender, input_receiver) = mpsc::channel(INPUT_CAPACITY);
-    let (updates, _) = broadcast::channel(UPDATE_CAPACITY);
-    let player = Player::new(commands, preparer, input_sender.clone(), updates.clone());
+    let (input_sender, input_receiver) = mpsc::channel(CHANNEL_CAPACITY);
+    let (command_sender, command_receiver) = mpsc::channel(CHANNEL_CAPACITY);
+    let (updates, _) = broadcast::channel(CHANNEL_CAPACITY);
+    let player = Player::new(command_sender, updates.clone());
+    let pear_socket = directory.join("pear.sock");
     let mut terminate = signal(SignalKind::terminate())?;
 
     tokio::select! {
-        result = player.run(events, input_receiver) => result,
+        result = player.run(input_receiver) => result,
+        result = pear::run(pear_socket, command_receiver, input_sender.clone()) => result,
         result = server::serve(listener, input_sender, updates) => result,
         _ = terminate.recv() => Ok(()),
         result = tokio::signal::ctrl_c() => result.context("can't wait for Ctrl+C"),

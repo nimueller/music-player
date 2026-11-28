@@ -8,10 +8,9 @@ Rectangle {
 
     signal clicked
 
-    implicitWidth: label.implicitWidth + 24
+    implicitWidth: label.implicitWidth + 28
     implicitHeight: 36
-    radius: Theme.radius
-    opacity: enabled ? 1 : 0.4
+    radius: height / 2
     color: {
         if (isActive) {
             return Theme.accent;
@@ -19,11 +18,18 @@ Rectangle {
         return mouse.containsMouse ? Theme.surfaceHover : Theme.surface;
     }
 
+    Behavior on color {
+        ColorAnimation {
+            duration: Theme.animation
+        }
+    }
+
     Label {
         id: label
 
         anchors.centerIn: parent
         text: root.text
+        font.bold: root.isActive
         color: root.isActive ? Theme.mantle : Theme.text
     }
 

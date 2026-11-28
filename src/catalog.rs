@@ -1,11 +1,11 @@
-//! YouTube Music without an account: search, radio and lyrics.
+//! YouTube Music without an account: search and lyrics.
 
 use anyhow::{Context, Result};
 use reqwest::header::{COOKIE, HeaderMap, HeaderValue};
 use tokio::sync::OnceCell;
 use ytmapi_rs::auth::noauth::NoAuthToken;
 use ytmapi_rs::common::{Thumbnail, VideoID, YoutubeID};
-use ytmapi_rs::parse::{SearchResultSong, SearchResultVideo, WatchPlaylistTrack};
+use ytmapi_rs::parse::{SearchResultSong, SearchResultVideo};
 use ytmapi_rs::{Client, YtMusic, YtMusicBuilder};
 
 use crate::protocol::SearchKind;
@@ -37,14 +37,6 @@ impl Catalog {
                 Ok(videos.into_iter().filter_map(track_from_video).collect())
             }
         }
-    }
-
-    pub async fn radio(&self, id: &str) -> Result<Vec<Track>> {
-        let session = self.session().await?;
-        let tracks = session
-            .get_watch_playlist_from_video_id(VideoID::from_raw(id))
-            .await?;
-        Ok(tracks.into_iter().map(track_from_radio).collect())
     }
 
     pub async fn lyrics(&self, id: &str) -> Result<String> {
@@ -104,16 +96,6 @@ fn track_from_video(video: SearchResultVideo) -> Option<Track> {
         duration: length,
         thumbnail: largest_thumbnail(&thumbnails),
     })
-}
-
-fn track_from_radio(track: WatchPlaylistTrack) -> Track {
-    Track {
-        id: track.video_id.get_raw().to_owned(),
-        title: track.title,
-        artist: track.author,
-        duration: track.duration,
-        thumbnail: largest_thumbnail(&track.thumbnails),
-    }
 }
 
 fn largest_thumbnail(thumbnails: &[Thumbnail]) -> Option<String> {

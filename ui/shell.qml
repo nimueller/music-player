@@ -7,8 +7,9 @@ ShellRoot {
         id: window
 
         title: "Music Player"
-        implicitWidth: 1100
-        implicitHeight: 720
+        implicitWidth: 1200
+        implicitHeight: 780
+        minimumSize: Qt.size(900, 560)
         color: Theme.base
         // Closing the window only ends the interface, the music goes on
         onVisibleChanged: {
@@ -17,29 +18,61 @@ ShellRoot {
             }
         }
 
+        // A text field with the keyboard gets the space bar first
+        Shortcut {
+            sequence: "Space"
+            onActivated: Player.send("toggle_pause")
+        }
+        Shortcut {
+            sequences: ["Ctrl+F", "/"]
+            onActivated: searchPane.focusSearch()
+        }
+        Shortcut {
+            sequence: "Ctrl+Right"
+            onActivated: Player.send("next")
+        }
+        Shortcut {
+            sequence: "Ctrl+Left"
+            onActivated: Player.send("previous")
+        }
+        Shortcut {
+            sequence: "Ctrl+L"
+            onActivated: Player.toggleLike()
+        }
+
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: Theme.spacing
             spacing: Theme.spacing
 
             Label {
-                visible: !Player.isConnected || Player.errorText !== ""
                 Layout.fillWidth: true
-                text: Player.isConnected ? Player.errorText : "Waiting for the daemon…"
+                visible: text !== ""
                 color: Theme.error
+                text: {
+                    if (!Player.isDaemonConnected) {
+                        return "Waiting for the daemon…";
+                    }
+                    if (!Player.isPearConnected) {
+                        return "Waiting for Pear: start it with run.sh";
+                    }
+                    return Player.errorText;
+                }
             }
 
             RowLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                spacing: Theme.spacing * 2
+                spacing: Theme.spacing
 
                 SearchPane {
+                    id: searchPane
+
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredWidth: 3
                 }
-                QueuePane {
+                NowPlaying {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredWidth: 2

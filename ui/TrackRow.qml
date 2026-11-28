@@ -1,54 +1,46 @@
 import QtQuick
 import QtQuick.Layouts
 
-// [cover]  title / artist                      [+]  3:34
+// [cover]  title / artist                  buttons or 3:34
+// The buttons are the children, shown while the mouse is on the row.
 Rectangle {
     id: root
 
     required property var track
     property bool isCurrent: false
-    property bool canEnqueue: false
+    property bool isSelected: false
+    default property alias buttons: buttonRow.data
 
     signal activated
 
-    readonly property int coverSize: 44
-
-    implicitHeight: coverSize + 12
+    implicitHeight: 60
     radius: Theme.radius
-    color: mouse.containsMouse || isCurrent ? Theme.surface : "transparent"
-
-    MouseArea {
-        id: mouse
-
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: root.activated()
+    color: {
+        if (isCurrent || isSelected) {
+            return Theme.surface;
+        }
+        return hover.hovered ? Qt.alpha(Theme.surface, 0.5) : "transparent";
     }
 
-    // Resting on a track: it may be played next
-    Timer {
-        running: mouse.containsMouse
-        interval: 300
-        onTriggered: Player.send({
-            command: "prepare",
-            id: root.track.id
-        })
+    HoverHandler {
+        id: hover
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.activated()
     }
 
     RowLayout {
         anchors.fill: parent
         anchors.margins: 6
+        anchors.rightMargin: Theme.spacing
         spacing: Theme.spacing
 
-        Image {
-            Layout.preferredWidth: root.coverSize
-            Layout.preferredHeight: root.coverSize
+        Cover {
+            size: 48
             source: root.track.thumbnail ?? ""
-            sourceSize.height: root.coverSize * 2
-            fillMode: Image.PreserveAspectCrop
-            clip: true
-            asynchronous: true
         }
 
         ColumnLayout {
@@ -69,15 +61,14 @@ Rectangle {
             }
         }
 
-        TextButton {
-            visible: root.canEnqueue
-            text: "+"
-            onClicked: Player.send({
-                command: "enqueue",
-                track: root.track
-            })
+        RowLayout {
+            id: buttonRow
+
+            visible: hover.hovered
+            spacing: 2
         }
         Label {
+            visible: !hover.hovered
             text: root.track.duration
             color: Theme.subtext
         }

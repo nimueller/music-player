@@ -12,9 +12,30 @@ Singleton {
     readonly property color base: "#24273a"
     readonly property color mantle: "#1e2030"
     readonly property color accent: "#b7bdf8"
+    readonly property color like: "#ed8796"
     readonly property color error: "#ed8796"
 
     readonly property string font: "NotoSans Nerd Font"
     readonly property int spacing: 12
-    readonly property int radius: 10
+    readonly property int radius: 12
+    readonly property int animation: 120
+
+    // Nerd Font glyphs (Material Design Icons)
+    readonly property string iconPlay: String.fromCodePoint(0xf040a)
+    readonly property string iconPause: String.fromCodePoint(0xf03e4)
+    readonly property string iconNext: String.fromCodePoint(0xf04ad)
+    readonly property string iconPrevious: String.fromCodePoint(0xf04ae)
+    readonly property string iconShuffle: String.fromCodePoint(0xf049d)
+    readonly property string iconRepeat: String.fromCodePoint(0xf0456)
+    readonly property string iconRepeatOne: String.fromCodePoint(0xf0458)
+    readonly property string iconLike: String.fromCodePoint(0xf02d1)
+    readonly property string iconLikeOutline: String.fromCodePoint(0xf02d5)
+    readonly property string iconVolume: String.fromCodePoint(0xf057e)
+    readonly property string iconAdd: String.fromCodePoint(0xf0415)
+    readonly property string iconPlayNext: String.fromCodePoint(0xf0411)
+    readonly property string iconRemove: String.fromCodePoint(0xf0156)
+    readonly property string iconUp: String.fromCodePoint(0xf0143)
+    readonly property string iconDown: String.fromCodePoint(0xf0140)
+    readonly property string iconSearch: String.fromCodePoint(0xf0349)
+    readonly property string iconMusic: String.fromCodePoint(0xf075a)
 }

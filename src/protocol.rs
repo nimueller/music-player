@@ -1,4 +1,5 @@
-//! What clients and the daemon send each other: one JSON object per line.
+//! What the interfaces, the daemon and Pear (`pear/main.js`) send each other:
+//! one JSON object per line.
 
 use serde::{Deserialize, Serialize};
 
@@ -11,6 +12,7 @@ pub enum SearchKind {
     Videos,
 }
 
+/// From an interface to the daemon.
 #[derive(Debug, PartialEq, Deserialize)]
 #[serde(tag = "command", rename_all = "snake_case")]
 pub enum Request {
@@ -18,15 +20,34 @@ pub enum Request {
         query: String,
         kind: SearchKind,
     },
-    /// Replaces the queue with the track, followed by its radio.
-    Play {
-        track: Track,
+    Lyrics {
+        id: String,
+    },
+    #[serde(untagged)]
+    Pear(PearCommand),
+}
+
+/// Passed on to Pear, which checks the arguments.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "command", rename_all = "snake_case")]
+pub enum PearCommand {
+    /// Plays the title now, like a click on it in YouTube Music.
+    Open {
+        id: String,
     },
     Enqueue {
-        track: Track,
+        id: String,
+        play_next: bool,
     },
     Jump {
         index: usize,
+    },
+    Remove {
+        index: usize,
+    },
+    Move {
+        from: usize,
+        to: usize,
     },
     TogglePause,
     Next,
@@ -37,24 +58,28 @@ pub enum Request {
     SetVolume {
         percent: f64,
     },
-    ShowVideo {
-        visible: bool,
+    SetLike {
+        status: String,
     },
-    Lyrics {
-        id: String,
-    },
-    /// The track may be played soon: look up its streams now.
-    Prepare {
-        id: String,
-    },
+    SwitchRepeat,
+    Shuffle,
 }
 
+/// From Pear to the daemon.
+#[derive(Debug, PartialEq, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum PearMessage {
+    State(PlayerState),
+    Position { seconds: u64 },
+    Error { message: String },
+}
+
+/// From the daemon to the interfaces.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Message {
     /// Sent on connecting and whenever something but the position changes.
     State(PlayerState),
-    /// At most once per second of playback, without the whole queue.
     Position {
         seconds: u64,
     },
@@ -63,29 +88,38 @@ pub enum Message {
         kind: SearchKind,
         tracks: Vec<Track>,
     },
+    /// Without a text if there are no lyrics.
     Lyrics {
         id: String,
-        text: String,
+        text: Option<String>,
     },
     Error {
         message: String,
     },
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct PlayerState {
+    /// Set by the daemon: whether Pear runs with the script.
+    #[serde(default)]
+    pub is_connected: bool,
     pub queue: Vec<Track>,
     pub current: Option<usize>,
     pub is_paused: bool,
-    /// From choosing a track until it can be heard.
+    /// From choosing a title until it can be heard.
     pub is_loading: bool,
-    pub is_video_visible: bool,
-    pub duration: f64,
+    pub duration: u64,
     pub volume: f64,
+    /// `LIKE`, `DISLIKE` or `INDIFFERENT`.
+    pub like_status: String,
+    /// `NONE`, `ALL` or `ONE`.
+    pub repeat_mode: String,
 }
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     #[test]
@@ -100,15 +134,38 @@ mod tests {
     }
 
     #[test]
-    fn reads_a_command_without_arguments() {
-        let request: Request = serde_json::from_str(r#"{"command":"toggle_pause"}"#).unwrap();
-        assert_eq!(request, Request::TogglePause);
+    fn passes_commands_on_unchanged() {
+        for command in [
+            json!({"command": "toggle_pause"}),
+            json!({"command": "move", "from": 3, "to": 1}),
+            json!({"command": "enqueue", "id": "dQw4w9WgXcQ", "play_next": true}),
+        ] {
+            let request: Request = serde_json::from_value(command.clone()).unwrap();
+            let Request::Pear(pear_command) = request else {
+                panic!("{command} wasn't recognised");
+            };
+            assert_eq!(serde_json::to_value(pear_command).unwrap(), command);
+        }
     }
 
     #[test]
-    fn puts_the_state_next_to_its_type() {
-        let json = serde_json::to_value(Message::State(PlayerState::default())).unwrap();
-        assert_eq!(json["type"], "state");
-        assert_eq!(json["current"], serde_json::Value::Null);
+    fn rejects_unknown_commands() {
+        assert!(serde_json::from_str::<Request>(r#"{"command":"eval"}"#).is_err());
+        assert!(serde_json::from_str::<Request>(r#"{"command":"jump","index":-1}"#).is_err());
+    }
+
+    #[test]
+    fn reads_the_state_from_pear() {
+        let message = json!({
+            "type": "state", "queue": [], "current": null, "is_paused": true,
+            "is_loading": false, "duration": 214, "volume": 40,
+            "like_status": "LIKE", "repeat_mode": "NONE",
+        });
+        let message: PearMessage = serde_json::from_value(message).unwrap();
+        let PearMessage::State(state) = message else {
+            panic!("the state wasn't recognised");
+        };
+        assert_eq!(state.duration, 214);
+        assert!(!state.is_connected);
     }
 }
