@@ -8,8 +8,7 @@ Rectangle {
 
     // How close to the edge the list scrolls while dragging, and how fast
     readonly property int scrollMargin: 56
-    readonly property int scrollStep: 10
-    readonly property int scrollInterval: 16
+    readonly property int scrollSpeed: 700 // pixels per second
 
     readonly property point dragPoint: list.mapFromItem(null, Dragging.position)
     readonly property bool isDraggedOver: Dragging.isActive && list.contains(dragPoint)
@@ -68,11 +67,9 @@ Rectangle {
         }
     }
 
-    Timer {
+    FrameAnimation {
         running: root.isDraggedOver
-        interval: root.scrollInterval
-        repeat: true
-        onTriggered: list.contentY = scroll.limit(list.contentY + root.scrollDirection() * root.scrollStep)
+        onTriggered: list.contentY = scroll.limit(list.contentY + root.scrollDirection() * root.scrollSpeed * frameTime)
     }
 
     ColumnLayout {

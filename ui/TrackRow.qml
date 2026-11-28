@@ -25,6 +25,8 @@ Rectangle {
 
     HoverHandler {
         id: hover
+
+        enabled: !Scrolling.isActive
     }
 
     DragArea {

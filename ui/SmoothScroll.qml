@@ -1,20 +1,27 @@
 import QtQuick
+import "scroll-motion.mjs" as Motion
 
-// Scrolls a list or a Flickable faster than Qt does: put it inside and set the
-// target. A MouseArea, because WheelHandler misses real wheel events in some
-// windows. It takes no buttons, so clicks reach what is below.
+// Smooth scrolling for a list or a Flickable: put it inside and set the
+// target. Each frame moves the content a bit closer to where the wheel leads
+// (scroll-motion.mjs). A MouseArea, because WheelHandler misses real wheel
+// events in some windows. It takes no buttons, so clicks reach what is below.
 MouseArea {
     id: root
 
     required property Flickable target
 
-    // Pixels per notch of a mouse wheel
-    readonly property int wheelStep: 220
-    readonly property int notchAngle: 120
+    // The higher, the faster the content follows
+    readonly property real wheelStiffness: 16
+    // A touchpad has to follow the fingers closely
+    readonly property real touchpadStiffness: 45
     readonly property real touchpadFactor: 1.6
 
     readonly property real minimumY: target.originY
     readonly property real maximumY: minimumY + Math.max(0, target.contentHeight - target.height)
+
+    property real targetY: 0
+    property real velocity: 0
+    property real stiffness: wheelStiffness
 
     // Not scrolled with the content
     parent: target
@@ -25,35 +32,49 @@ MouseArea {
         return Math.max(minimumY, Math.min(maximumY, y));
     }
 
-    // Touchpads report pixels and have to follow the fingers at once.
-    function followTouchpad(pixels: real): void {
-        animation.stop();
-        target.contentY = limit(target.contentY - pixels * touchpadFactor);
+    function scrollTo(y: real, newStiffness: real): void {
+        targetY = Math.round(limit(y));
+        stiffness = newStiffness;
+        motion.running = targetY !== target.contentY;
     }
 
-    // Further notches add to what is left of the last ones.
-    function turnWheel(angle: real): void {
-        const start = animation.running ? animation.to : target.contentY;
-        const end = limit(start - angle / notchAngle * wheelStep);
-        animation.stop();
-        animation.to = end;
-        animation.start();
+    function stop(): void {
+        motion.running = false;
+        velocity = 0;
+    }
+
+    function moveOneFrame(seconds: real): void {
+        // The content may have become shorter
+        targetY = limit(targetY);
+        const next = Motion.advance(target.contentY, velocity, targetY, seconds, stiffness);
+        if (Motion.hasArrived(next.position, next.velocity, targetY)) {
+            target.contentY = targetY;
+            stop();
+            return;
+        }
+        velocity = next.velocity;
+        target.contentY = limit(next.position);
     }
 
     onWheel: event => {
+        const currentTarget = motion.running ? targetY : target.contentY;
         if (event.pixelDelta.y !== 0) {
-            followTouchpad(event.pixelDelta.y);
-        } else {
-            turnWheel(event.angleDelta.y);
+            scrollTo(currentTarget - event.pixelDelta.y * touchpadFactor, touchpadStiffness);
+        } else if (event.angleDelta.y !== 0) {
+            scrollTo(Motion.wheelTarget(target.contentY, currentTarget, event.angleDelta.y), wheelStiffness);
         }
     }
+    onVisibleChanged: {
+        if (!visible) {
+            stop();
+        }
+    }
+    Component.onDestruction: stop()
 
-    NumberAnimation {
-        id: animation
+    FrameAnimation {
+        id: motion
 
-        target: root.target
-        property: "contentY"
-        duration: 180
-        easing.type: Easing.OutCubic
+        onTriggered: root.moveOneFrame(frameTime)
+        onRunningChanged: Scrolling.activeCount += running ? 1 : -1
     }
 }
