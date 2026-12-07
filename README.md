@@ -9,6 +9,23 @@
 Another interface for YouTube Music. Pear Desktop plays the music with its
 own sign-in; no cookies are exported.
 
+![The home page with quick picks and mixes, the playlists in the sidebar and the queue of the current title](resources/screenshots/home.webp)
+
+<table>
+  <tr>
+    <td><img src="resources/screenshots/playlist.webp" alt="A playlist, with the lyrics of the current title"></td>
+    <td><img src="resources/screenshots/search.webp" alt="Search results"></td>
+    <td><img src="resources/screenshots/picker.webp" alt="Adding the current title to a playlist"></td>
+  </tr>
+  <tr>
+    <td>A playlist and the lyrics</td>
+    <td>Search</td>
+    <td>Adding to a playlist</td>
+  </tr>
+</table>
+
+The screenshots show invented titles, artists, playlists and covers.
+
 - **Interface** (`ui/`, Quickshell): the home page with its quick picks and
   mixes, search, queue, lyrics, likes and the playback. The playlists stay
   visible in a sidebar: tracks can be dragged to them, and they can be
