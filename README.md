@@ -35,12 +35,23 @@ playlists brings it up, e.g. to sign in.
 
 ## Running it
 
-Needs Rust, Quickshell and Pear Desktop from Nix.
+Needs Quickshell (`qs`) and systemd from the system. Quickshell from Nix
+wouldn't have the system's graphics driver.
+
+With Nix, the package brings the daemon, Pear Desktop and a desktop entry:
+
+    nix run github:nimueller/music-player
+
+or, in a flake, `inputs.music-player.packages.${system}.default` in
+`home.packages`. Its command is `music-player`.
+
+From a checkout, with Rust and Pear Desktop from Nix:
 
     ./run.sh
 
-To start it from the app launcher instead, add its entry once, and again
-after moving the project:
+To start the checkout from the app launcher instead, add its entry once, and
+again after moving the project. It takes the place of the package's entry
+while it exists (in `~/.local/share/applications`).
 
     ./install-desktop-entry.sh
 
@@ -63,8 +74,12 @@ To leave the script out again, quit Pear and start it as usual.
 
 ## Checks
 
+`nix develop` has the tools.
+
     cargo fmt --check
     cargo clippy --all-targets -- -D warnings
     cargo test
     for script in pear/*.js; do node --check "$script"; done
     node --test tests/*.mjs
+    shellcheck *.sh
+    nixfmt --check *.nix
