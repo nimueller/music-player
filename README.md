@@ -74,12 +74,9 @@ To leave the script out again, quit Pear and start it as usual.
 
 ## Checks
 
-`nix develop` has the tools.
+    ./check.sh
 
-    cargo fmt --check
-    cargo clippy --all-targets -- -D warnings
-    cargo test
-    for script in pear/*.js; do node --check "$script"; done
-    node --test tests/*.mjs
-    shellcheck *.sh
-    nixfmt --check *.nix
+runs what CI runs (`.github/workflows/check.yml`): rustfmt, clippy and the
+tests of the daemon, the syntax and tests of the scripts, shellcheck, shfmt,
+nixfmt and qmlformat. The tools come from the flake's devShell
+(`nix develop`). CI also builds the package.

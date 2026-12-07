@@ -1,0 +1,23 @@
+name: check
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 🔍 Checkout repository
+        uses: actions/checkout@v5
+      - uses: cachix/install-nix-action@v31
+      - name: 🧹 Format, lint and test (check.sh; tool versions from flake.lock)
+        run: ./check.sh
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 🔍 Checkout repository
+        uses: actions/checkout@v5
+      - uses: cachix/install-nix-action@v31
+      - name: 📦 Build the package
+        run: nix build --print-build-logs

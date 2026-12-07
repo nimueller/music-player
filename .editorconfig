@@ -1,0 +1,7 @@
+# Read by shfmt (check.sh) for the shell scripts, and by editors
+root = true
+
+[*.sh]
+indent_style = space
+indent_size = 4
+switch_case_indent = true

@@ -31,7 +31,9 @@
               rustfmt
               nodejs
               shellcheck
+              shfmt
               nixfmt
+              qt6.qtdeclarative # qmlformat
             ];
           };
         }
