@@ -1,5 +1,11 @@
 # Music Player
 
+> [!WARNING]  
+> *Heavily vibecoded with Claude Code Opus 5.5*
+>
+> Why vibecoding? Because I am lazy and it is way more effective: I can just tell Claude what I want from my music
+> player. Every change is still reviewed by hand before it lands.
+
 Another interface for YouTube Music. Pear Desktop plays the music with its
 own sign-in; no cookies are exported.
 
