@@ -1,7 +1,7 @@
 name: check
-on:
-  push:
-  pull_request:
+# Every push, also of a pull request's branch: on pull_request as well, each
+# check would run twice
+on: push
 
 jobs:
   lint:
