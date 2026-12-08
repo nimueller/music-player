@@ -1,4 +1,5 @@
-// Runs in the YouTube Music page: the home page, playlists and adding to them.
+// Runs in the YouTube Music page: the home page, playlists, artists and adding
+// to playlists.
 // The page's own requests are signed in, so this needs no cookies. Renderers
 // are searched by name instead of by their whole path, which changes more
 // often.
@@ -9,6 +10,9 @@ window.musicPlayerContent ??= (() => {
     // The library sorted by when something was added, as ytmusicapi has it
     const RECENTLY_ADDED = "ggMGKgQIABAB";
     const PLAYLIST_PREFIX = "VL";
+    // The channels of artists, and the playlists of albums
+    const CHANNEL_PREFIX = "UC";
+    const ALBUM_PREFIX = "OLAK5uy_";
     const SEPARATOR = " • ";
     const MAX_HOME_PAGES = 4;
     // 100 titles each
@@ -52,6 +56,12 @@ window.musicPlayerContent ??= (() => {
         return findFirst(renderer, "thumbnails")?.at(-1)?.url ?? null;
     }
 
+    // Of the first artist: the runs also link to the album.
+    function artistIdOf(text) {
+        const ids = (text?.runs ?? []).map((run) => run.navigationEndpoint?.browseEndpoint?.browseId);
+        return ids.find((id) => id?.startsWith(CHANNEL_PREFIX)) ?? null;
+    }
+
     function columnText(columns, index, name) {
         return textOf(columns?.[index]?.[name]?.text);
     }
@@ -63,18 +73,21 @@ window.musicPlayerContent ??= (() => {
         if (!id) {
             return null;
         }
-        const details = columnText(renderer.flexColumns, 1, "musicResponsiveListItemFlexColumnRenderer");
+        const column = "musicResponsiveListItemFlexColumnRenderer";
+        const details = renderer.flexColumns?.[1]?.[column]?.text;
         return {
             id,
-            title: columnText(renderer.flexColumns, 0, "musicResponsiveListItemFlexColumnRenderer"),
+            title: columnText(renderer.flexColumns, 0, column),
             // The album or the number of plays may follow.
-            artist: details.split(SEPARATOR)[0],
+            artist: textOf(details).split(SEPARATOR)[0],
+            artist_id: artistIdOf(details),
             duration: columnText(renderer.fixedColumns, 0, "musicResponsiveListItemFixedColumnRenderer"),
             thumbnail: largestThumbnail(renderer.thumbnail),
         };
     }
 
-    // Artists and the button for a new playlist have nothing to play.
+    // The button for a new playlist has nothing to show or play. Albums are
+    // playlists, too.
     function cardOf(renderer) {
         const card = {
             title: textOf(renderer.title),
@@ -90,9 +103,13 @@ window.musicPlayerContent ??= (() => {
             const id = browseId.slice(PLAYLIST_PREFIX.length);
             return { ...card, kind: "playlist", id, can_browse: true };
         }
+        if (browseId.startsWith(CHANNEL_PREFIX)) {
+            return { ...card, kind: "artist", id: browseId, can_browse: true };
+        }
         const playlistId = findFirst(renderer.thumbnailOverlay, "playlistId");
         if (playlistId) {
-            return { ...card, kind: "playlist", id: playlistId, can_browse: false };
+            const canBrowse = playlistId.startsWith(ALBUM_PREFIX);
+            return { ...card, kind: "playlist", id: playlistId, can_browse: canBrowse };
         }
         return null;
     }
@@ -101,10 +118,11 @@ window.musicPlayerContent ??= (() => {
         findAll(value, "musicResponsiveListItemRenderer").map(trackOf).filter(Boolean);
     const cardsOf = (value) => findAll(value, "musicTwoRowItemRenderer").map(cardOf).filter(Boolean);
 
+    // A carousel has its title in a header, the artist's songs have it directly.
     function shelfOf(shelf) {
-        const header = findFirst(shelf.header, "title");
+        const title = shelf.title ?? findFirst(shelf.header, "title");
         return {
-            title: textOf(header),
+            title: textOf(title),
             tracks: tracksOf(shelf.contents),
             cards: cardsOf(shelf.contents),
         };
@@ -177,6 +195,34 @@ window.musicPlayerContent ??= (() => {
         return { type: "playlist", id, tracks };
     }
 
+    // Of a button in the header, e.g. the one for the mix
+    function artistPlaylistOf(button) {
+        const endpoint = button?.buttonRenderer?.navigationEndpoint;
+        return endpoint?.watchEndpoint?.playlistId ?? endpoint?.watchPlaylistEndpoint?.playlistId ?? null;
+    }
+
+    async function loadArtist({ id }) {
+        const response = await request("/browse", { browseId: id });
+        const header = Object.values(response.header ?? {})[0];
+        const list = findFirst(response.contents, "sectionListRenderer");
+        const shelves = (list?.contents ?? [])
+            .map((section) => section.musicShelfRenderer ?? section.musicCarouselShelfRenderer)
+            .filter(Boolean)
+            .map(shelfOf)
+            .filter((shelf) => shelf.tracks.length + shelf.cards.length > 0);
+        // The title of the top songs links to all of them.
+        const songsId = findFirst(list?.contents?.[0]?.musicShelfRenderer?.title, "browseId");
+        return {
+            type: "artist",
+            id,
+            name: textOf(header?.title),
+            thumbnail: largestThumbnail(header?.thumbnail),
+            songs_id: songsId?.startsWith(PLAYLIST_PREFIX) ? songsId.slice(PLAYLIST_PREFIX.length) : null,
+            radio_id: artistPlaylistOf(header?.startRadioButton),
+            shelves,
+        };
+    }
+
     function choiceOf(option) {
         return {
             id: option.playlistId,
@@ -204,11 +250,14 @@ window.musicPlayerContent ??= (() => {
         return { type: "added_to_playlist", id, playlist_id };
     }
 
-    return Object.freeze({
+    // The commands, and what page.js reads the queue with
+    const commands = Object.freeze({
         load_home: loadHome,
         load_playlists: loadPlaylists,
         load_playlist: loadPlaylist,
+        load_artist: loadArtist,
         load_playlist_choices: loadPlaylistChoices,
         add_to_playlist: addToPlaylist,
     });
+    return Object.freeze({ commands, artistIdOf });
 })();

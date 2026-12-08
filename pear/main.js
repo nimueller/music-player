@@ -34,10 +34,12 @@ const ONLY_OWNER = 0o700;
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 const PLAYLIST_ID = /^[A-Za-z0-9_-]{2,100}$/;
+const ARTIST_ID = /^UC[A-Za-z0-9_-]{22}$/;
 const LIKE_STATUSES = ["LIKE", "DISLIKE", "INDIFFERENT"];
 
 const isVideoId = (value) => typeof value === "string" && VIDEO_ID.test(value);
 const isPlaylistId = (value) => typeof value === "string" && PLAYLIST_ID.test(value);
+const isArtistId = (value) => typeof value === "string" && ARTIST_ID.test(value);
 const isIndex = (value) => Number.isInteger(value) && value >= 0;
 const isPercent = (value) => Number.isFinite(value) && value >= 0 && value <= 100;
 
@@ -62,6 +64,7 @@ const COMMANDS = {
     load_home: () => true,
     load_playlists: () => true,
     load_playlist: ({ id }) => isPlaylistId(id),
+    load_artist: ({ id }) => isArtistId(id),
     load_playlist_choices: ({ id }) => isVideoId(id),
     add_to_playlist: ({ id, playlist_id }) => isVideoId(id) && isPlaylistId(playlist_id),
 };

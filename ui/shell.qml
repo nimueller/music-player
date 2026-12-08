@@ -79,7 +79,7 @@ ShellRoot {
                 Sidebar {
                     Layout.fillHeight: true
                     Layout.preferredWidth: 260
-                    onOpened: card => browsePane.showPlaylist(card)
+                    onOpened: card => browsePane.open(card)
                 }
                 BrowsePane {
                     id: browsePane

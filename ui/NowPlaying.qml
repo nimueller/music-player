@@ -35,9 +35,10 @@ Rectangle {
                     font.pixelSize: 20
                     font.bold: true
                 }
-                Label {
+                ArtistLink {
                     Layout.fillWidth: true
                     text: Player.currentTrack?.artist ?? ""
+                    artistId: Player.currentTrack?.artist_id ?? ""
                     color: Theme.subtext
                 }
             }
