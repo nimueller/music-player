@@ -37,6 +37,12 @@ Singleton {
     property var openedPlaylist: null // a card
     property var playlistTracks: []
     property bool isLoadingPlaylist: false
+    property var openedArtist: null // a card
+    property var artist: null // the loaded page, see src/protocol.rs
+    property bool isLoadingArtist: false
+
+    // A click on an artist's name, wherever it is: BrowsePane.qml shows them
+    signal artistRequested(card: var)
 
     // Adding a track to a playlist: with PlaylistPicker.qml, or by dragging it
     // into the sidebar. The choices are those for the track with this id.
@@ -122,6 +128,26 @@ Singleton {
         });
     }
 
+    function showArtist(id: string, name: string): void {
+        artistRequested({
+            kind: "artist",
+            id: id,
+            title: name,
+            subtitle: "",
+            thumbnail: null,
+            can_browse: true
+        });
+    }
+
+    function loadArtist(card: var): void {
+        openedArtist = card;
+        artist = null;
+        isLoadingArtist = true;
+        send("load_artist", {
+            id: card.id
+        });
+    }
+
     function choosePlaylistFor(track: var): void {
         trackToAdd = track;
         loadChoices(track);
@@ -155,6 +181,7 @@ Singleton {
         isLoadingHome = false;
         isLoadingPlaylists = false;
         isLoadingPlaylist = false;
+        isLoadingArtist = false;
         isLoadingChoices = false;
     }
 
@@ -189,6 +216,9 @@ Singleton {
             break;
         case "playlist":
             applyPlaylist(message);
+            break;
+        case "artist":
+            applyArtist(message);
             break;
         case "playlist_choices":
             applyChoices(message);
@@ -234,6 +264,14 @@ Singleton {
         }
         playlistTracks = message.tracks;
         isLoadingPlaylist = false;
+    }
+
+    function applyArtist(message: var): void {
+        if (message.id !== openedArtist?.id) {
+            return;
+        }
+        artist = message;
+        isLoadingArtist = false;
     }
 
     function applyChoices(message: var): void {

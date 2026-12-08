@@ -48,6 +48,7 @@ window.musicPlayer ??= (() => {
     const queueState = () => document.querySelector("#queue")?.queue?.store?.store?.getState().queue;
     const queueItems = () => queueState()?.items ?? [];
     const textOf = (text) => (text?.runs ?? []).map((run) => run.text).join("");
+    const artistIdOf = (text) => window.musicPlayerContent.artistIdOf(text);
 
     // During gapless playback, YouTube Music appends the next title to the same
     // video, whose time and duration then count from the first title on. The
@@ -75,6 +76,8 @@ window.musicPlayer ??= (() => {
             id: renderer?.videoId ?? "",
             title: textOf(renderer?.title),
             artist: textOf(renderer?.shortBylineText),
+            // Only the long one links to the artist.
+            artist_id: artistIdOf(renderer?.longBylineText),
             duration: textOf(renderer?.lengthText),
             thumbnail: renderer?.thumbnail?.thumbnails?.at(-1)?.url ?? null,
         };
@@ -297,7 +300,7 @@ window.musicPlayer ??= (() => {
     }
 
     const commands = {
-        ...window.musicPlayerContent,
+        ...window.musicPlayerContent.commands,
         open,
         open_playlist: openPlaylist,
         enqueue,
@@ -319,7 +322,7 @@ window.musicPlayer ??= (() => {
     async function run(request) {
         const result = await commands[request.command](request);
         markStateChanged();
-        const isContent = Object.hasOwn(window.musicPlayerContent, request.command);
+        const isContent = Object.hasOwn(window.musicPlayerContent.commands, request.command);
         return isContent ? result : null;
     }
 

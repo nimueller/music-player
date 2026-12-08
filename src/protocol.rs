@@ -76,6 +76,10 @@ pub enum PearCommand {
     LoadPlaylist {
         id: String,
     },
+    /// The page of an artist: their songs, albums and similar artists.
+    LoadArtist {
+        id: String,
+    },
     /// The playlists that the title can be added to.
     LoadPlaylistChoices {
         id: String,
@@ -101,6 +105,16 @@ pub enum Content {
     Playlist {
         id: String,
         tracks: Vec<Track>,
+    },
+    Artist {
+        id: String,
+        name: String,
+        thumbnail: Option<String>,
+        /// Their top songs, to be played
+        songs_id: Option<String>,
+        /// Their mix
+        radio_id: Option<String>,
+        shelves: Vec<Shelf>,
     },
     PlaylistChoices {
         id: String,
@@ -194,6 +208,7 @@ mod tests {
             json!({"command": "toggle_pause"}),
             json!({"command": "open", "id": "dQw4w9WgXcQ", "playlist_id": null}),
             json!({"command": "load_playlist", "id": "LM"}),
+            json!({"command": "load_artist", "id": "UCpAJllxeRiu18lTgsKiSVmg"}),
             json!({"command": "move", "from": 3, "to": 1}),
             json!({"command": "enqueue", "id": "dQw4w9WgXcQ", "play_next": true}),
         ] {

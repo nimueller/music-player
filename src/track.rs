@@ -1,4 +1,4 @@
-//! Titles, playlists and the shelves of the home page.
+//! Titles, playlists and the shelves of the home page and of artists.
 
 use serde::{Deserialize, Serialize};
 
@@ -7,6 +7,9 @@ pub struct Track {
     pub id: String,
     pub title: String,
     pub artist: String,
+    /// The channel of the first artist, whose page can be shown
+    #[serde(default)]
+    pub artist_id: Option<String>,
     pub duration: String,
     pub thumbnail: Option<String>,
 }
@@ -29,6 +32,7 @@ pub enum CardKind {
     Song,
     /// Also a radio, a mix or an album.
     Playlist,
+    Artist,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

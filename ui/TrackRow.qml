@@ -56,9 +56,10 @@ Rectangle {
                 color: root.isCurrent ? Theme.accent : Theme.text
                 font.bold: true
             }
-            Label {
+            ArtistLink {
                 Layout.fillWidth: true
                 text: root.track.artist
+                artistId: root.track.artist_id ?? ""
                 color: Theme.subtext
                 font.pixelSize: 12
             }
