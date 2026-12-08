@@ -49,6 +49,20 @@ window.musicPlayer ??= (() => {
     const queueItems = () => queueState()?.items ?? [];
     const textOf = (text) => (text?.runs ?? []).map((run) => run.text).join("");
 
+    // During gapless playback, YouTube Music appends the next title to the same
+    // video, whose time and duration then count from the first title on. The
+    // player's own ones belong to the current title.
+    function playerTimes() {
+        const player = document.querySelector("#movie_player");
+        const video = document.querySelector("video");
+        const time = player?.getCurrentTime?.() ?? video?.currentTime;
+        const duration = player?.getDuration?.() ?? video?.duration;
+        return {
+            time: Number.isFinite(time) ? time : 0,
+            duration: Number.isFinite(duration) ? duration : 0,
+        };
+    }
+
     function rendererOf(item) {
         const wrapped = item.playlistPanelVideoWrapperRenderer?.primaryRenderer;
         return item.playlistPanelVideoRenderer ?? wrapped?.playlistPanelVideoRenderer;
@@ -73,13 +87,13 @@ window.musicPlayer ??= (() => {
         setTimeout(markStateChanged, LOADING_TIMEOUT + 1);
     }
 
-    function isLoading(player, video) {
+    function isLoading(player) {
         const playerState = player?.getPlayerState?.();
         if (chosenId === null) {
             return playerState === BUFFERING;
         }
         const isChosen = player?.getVideoData?.().video_id === chosenId;
-        const hasStarted = isChosen && playerState === PLAYING && video?.currentTime > 0;
+        const hasStarted = isChosen && playerState === PLAYING && playerTimes().time > 0;
         if (hasStarted || Date.now() - chosenAt > LOADING_TIMEOUT) {
             chosenId = null;
             return false;
@@ -99,8 +113,7 @@ window.musicPlayer ??= (() => {
         const video = document.querySelector("video");
         const items = queueItems();
         const current = items.findIndex((item) => rendererOf(item)?.selected === true);
-        const duration = video?.duration;
-        wasLoading = isLoading(player, video);
+        wasLoading = isLoading(player);
         knownQueue = queueState();
         knownVolume = volumePercent();
         return {
@@ -108,14 +121,14 @@ window.musicPlayer ??= (() => {
             current: current === -1 ? null : current,
             is_paused: video?.paused ?? true,
             is_loading: wasLoading,
-            duration: Number.isFinite(duration) ? Math.floor(duration) : 0,
+            duration: Math.floor(playerTimes().duration),
             volume: knownVolume,
             like_status: document.querySelector("#like-button-renderer")?.likeStatus ?? "INDIFFERENT",
             repeat_mode: queueState()?.repeatMode ?? "NONE",
         };
     }
 
-    const currentPosition = () => Math.floor(document.querySelector("video")?.currentTime ?? 0);
+    const currentPosition = () => Math.floor(playerTimes().time);
 
     function takeChange() {
         const state = hasStateChanged ? readState() : null;
