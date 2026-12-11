@@ -6,7 +6,7 @@
 // The page is signed in, so only the commands below are passed on to it, and
 // their arguments only as data.
 
-const { app, BrowserWindow } = require("electron");
+const { app, BrowserWindow, net: electronNet } = require("electron");
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const net = require("node:net");
@@ -24,6 +24,11 @@ const RETRY_DELAY = 1000;
 const WATCH_TIMEOUT = 15000;
 // Until the desktop has noticed that a closed window is gone
 const REOPEN_DELAY = 200;
+// Pear shows this page instead of YouTube Music when loading it failed, e.g.
+// when Pear starts before the internet connection is up. It doesn't try
+// again by itself, so the script loads YouTube Music again this often.
+const ERROR_PAGE_PATH = "/assets/error.html";
+const RELOAD_DELAY = 5000;
 // Closes all windows at the end of a Hyprland session and waits for their
 // programs
 const SHUTDOWN_PROGRAM = "hyprshutdown";
@@ -76,6 +81,9 @@ let currentWatch = 0;
 
 let mainWindow = null;
 let isQuitting = false;
+// The next attempt to load YouTube Music, per page: only one, also when the
+// error page loads again in the meantime
+const reloadTimers = new WeakMap();
 
 const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
@@ -146,6 +154,32 @@ async function watch() {
             await sleep(RETRY_DELAY);
         }
     }
+}
+
+function isErrorPage(contents) {
+    const url = URL.parse(contents.getURL());
+    return url?.protocol === "file:" && url.pathname.endsWith(ERROR_PAGE_PATH);
+}
+
+// The error page's "Retry" button doesn't help here: it only reloads the
+// focused window, and Pear's window stays on a hidden workspace. If loading
+// fails again, Pear shows the error page again, and its dom-ready schedules
+// the next attempt.
+function reloadLater(contents) {
+    clearTimeout(reloadTimers.get(contents));
+    const timer = setTimeout(() => {
+        reloadTimers.delete(contents);
+        if (contents.isDestroyed() || !isErrorPage(contents)) {
+            return;
+        }
+        if (!electronNet.isOnline()) {
+            reloadLater(contents);
+            return;
+        }
+        // A failure shows the error page again, so it needs no handling here.
+        contents.loadURL(PAGE_ORIGIN).catch(() => {});
+    }, RELOAD_DELAY);
+    reloadTimers.set(contents, timer);
 }
 
 function showWindow() {
@@ -262,6 +296,8 @@ app.on("web-contents-created", (_event, contents) => {
     contents.on("dom-ready", () => {
         if (contents === findPage()) {
             watch();
+        } else if (isErrorPage(contents)) {
+            reloadLater(contents);
         }
     });
 });
