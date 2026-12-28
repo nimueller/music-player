@@ -97,3 +97,16 @@ runs what CI runs (`.github/workflows/check.yml`): rustfmt, clippy and the
 tests of the daemon, the syntax and tests of the scripts, shellcheck, shfmt,
 nixfmt and qmlformat. The tools come from the flake's devShell
 (`nix develop`). CI also builds the package.
+
+## TODO
+
+- **Load the page again when it hangs while loading.** Seen once, with Pear
+  started at login, a few seconds after the internet connection was up: Pear
+  ran and the daemon was connected to `pear.sock`, but YouTube Music never
+  answered for minutes, and the window's title was still the bare address. The
+  player shows nothing then. `reloadLater` in `pear/main.js` doesn't help, as
+  it only acts on Pear's error page, and a load that hangs doesn't fail. Idea:
+  a time limit (about 30 seconds) for the page's `dom-ready`, then load it
+  again. Why it hung is unknown. Until then: quit Pear, close the player's
+  window and open it again. Opening only the window again keeps the hanging
+  Pear.
